@@ -129,6 +129,19 @@ final class RuntimeCampaignCacheTest extends TestCase
         $this->assertSame($aliasId, $campaign['id']);
     }
 
+    public function testPathThatCannotBeAnAliasMatchesNoCampaignInsteadOfFailing(): void
+    {
+        $campaignId = $this->createCampaign('By domain', ['tracker.example.com']);
+        $this->assertGreaterThan(0, $campaignId);
+        $this->setRequestHost('tracker.example.com');
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
+
+        foreach (['/favicon.ico', '/wp-login.php', '/a%20b', '/some.path/x', '/' . str_repeat('a', 80)] as $uri) {
+            $_SERVER['REQUEST_URI'] = $uri;
+            $this->assertFalse($this->db->get_campaign_by_domain(), $uri);
+        }
+    }
+
     public function testDuplicateAndReservedAliasesAreRejected(): void
     {
         $firstId = $this->createCampaign('First', []);

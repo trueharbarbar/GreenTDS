@@ -48,7 +48,13 @@ final class RuntimeCampaignCache
     /** @return array{available: bool, campaign: array<string, mixed>|false} */
     public static function findCampaignByAlias(string $alias): array
     {
-        $alias = self::normalizeAlias($alias, false);
+        try {
+            $alias = self::normalizeAlias($alias, false);
+        } catch (CampaignDomainException) {
+            // A path such as /favicon.ico or /wp-login.php cannot be an alias at all:
+            // it simply matches no campaign, like any unknown alias.
+            return ['available' => true, 'campaign' => false];
+        }
         if ($alias === '') {
             return ['available' => true, 'campaign' => false];
         }

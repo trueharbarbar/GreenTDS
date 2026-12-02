@@ -185,6 +185,36 @@ update_package_lists() {
     return 1
 }
 
+# add-apt-repository reaches Launchpad through Python, which does not fall back
+# to IPv4 and hangs on servers whose IPv6 route is broken. When it fails, the PPA
+# is added by hand: the signing key fingerprint comes from the same Launchpad API,
+# the key from the Ubuntu keyserver, and the downloaded key is checked against it.
+add_ondrej_php_ppa() {
+    local fingerprint
+    local keyring="/usr/share/keyrings/ondrej-php.gpg"
+
+    if timeout 90 add-apt-repository -y ppa:ondrej/php >/dev/null 2>&1; then
+        return 0
+    fi
+
+    info "add-apt-repository could not reach Launchpad; adding the PPA manually..."
+    apt-get install -y -qq ca-certificates curl gnupg >/dev/null || return 1
+    fingerprint="$(curl -fsSL --max-time 30 "https://api.launchpad.net/1.0/~ondrej/+archive/ubuntu/php" \
+        | sed -n 's/.*"signing_key_fingerprint": *"\([0-9A-F]\{40\}\)".*/\1/p')"
+    [ -n "$fingerprint" ] || return 1
+
+    curl -fsSL --max-time 30 "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${fingerprint}" \
+        | gpg --dearmor > "$keyring" || return 1
+    gpg --show-keys --with-colons "$keyring" 2>/dev/null | grep -q "^fpr:.*:${fingerprint}:" || {
+        rm -f "$keyring"
+        return 1
+    }
+    chmod 0644 "$keyring"
+
+    echo "deb [signed-by=${keyring}] https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${OS_CODENAME} main" \
+        > /etc/apt/sources.list.d/greentds-php-ondrej.list
+}
+
 ensure_php_repository() {
     if apt-cache show "php${PHP_VER}-fpm" >/dev/null 2>&1 \
         && apt-cache show "php${PHP_VER}-apcu" >/dev/null 2>&1; then
@@ -198,7 +228,7 @@ ensure_php_repository() {
             fi
             info "Adding ondrej/php PPA for PHP ${PHP_VER}..."
             apt-get install -y -qq software-properties-common >/dev/null || fail "Failed to install software-properties-common"
-            add-apt-repository -y ppa:ondrej/php >/dev/null || fail "Failed to add ondrej/php PPA"
+            add_ondrej_php_ppa || fail "Failed to add ondrej/php PPA"
             update_package_lists || fail "Failed to refresh package lists after adding ondrej/php PPA"
             ;;
         debian)
@@ -445,10 +475,17 @@ install_maxmind_extension() {
     info "[4/5] Installing PECL maxminddb extension..."
 
     if ! php${PHP_VER} -m 2>/dev/null | grep -qi '^maxminddb$'; then
-        printf "\n" | pecl install maxminddb || fail "Failed to install PECL maxminddb extension"
+        # The PHP repository ships the extension prebuilt; building it through PECL
+        # is only the fallback, because pecl.php.net is not reachable from every host.
+        if apt-cache show "php${PHP_VER}-maxminddb" >/dev/null 2>&1 \
+            && apt-get install -y -qq "php${PHP_VER}-maxminddb" >/dev/null; then
+            :
+        else
+            printf "\n" | pecl install maxminddb || fail "Failed to install PECL maxminddb extension"
+            echo "extension=maxminddb.so" > "/etc/php/${PHP_VER}/mods-available/maxminddb.ini"
+        fi
     fi
 
-    echo "extension=maxminddb.so" > "/etc/php/${PHP_VER}/mods-available/maxminddb.ini"
     phpenmod -v "${PHP_VER}" maxminddb || true
     restart_service "php${PHP_VER}-fpm" || fail "Failed to restart PHP-FPM after enabling maxminddb"
 
