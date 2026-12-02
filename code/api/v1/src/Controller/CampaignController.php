@@ -235,6 +235,8 @@ final class CampaignController
             }
         }
 
+        $this->assertFoldersExist($input, $merged);
+
         // Refuse settings the tracker itself could not load — unless the campaign
         // is already in that state, in which case the patch cannot make it worse.
         $loadError = Campaigns::loadError($id, $merged);
@@ -253,6 +255,55 @@ final class CampaignController
         if (!$saved) {
             throw new RuntimeException("Tracker refused to save campaign {$id} settings");
         }
+    }
+
+    /**
+     * The admin panel only lets you pick uploaded folders; an API client can type
+     * any name, and a flow pointing at a missing folder would break live traffic.
+     * Only the sections present in the patch are checked.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $merged
+     */
+    private function assertFoldersExist(array $input, array $merged): void
+    {
+        $missing = [];
+        if (isset($input['black']['flows'])) {
+            foreach ((array)($merged['black']['flows'] ?? []) as $flow) {
+                foreach ((array)($flow['steps'] ?? []) as $step) {
+                    if (($step['action'] ?? '') !== 'folder') {
+                        continue;
+                    }
+                    foreach ((array)($step['folders'] ?? []) as $folder) {
+                        $name = (string)($folder['name'] ?? '');
+                        if (!$this->cacheFolderExists('landings', $name)) {
+                            $missing[] = "landing '{$name}' (flow '" . (string)($flow['name'] ?? '') . "')";
+                        }
+                    }
+                }
+            }
+        }
+        if (isset($input['white']) && ($merged['white']['action'] ?? '') === 'folder') {
+            foreach ((array)($merged['white']['folders'] ?? []) as $name) {
+                if (!is_string($name) || !$this->cacheFolderExists('whites', $name)) {
+                    $missing[] = "safe page '" . (is_string($name) ? $name : '?') . "'";
+                }
+            }
+        }
+        if ($missing !== []) {
+            throw ApiException::validation(
+                'Unknown folders: ' . implode(', ', array_unique($missing)) . '. Upload them first (see /files).',
+                ['missingFolders' => array_values(array_unique($missing))]
+            );
+        }
+    }
+
+    private function cacheFolderExists(string $area, string $name): bool
+    {
+        if (preg_match('/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$/', $name) !== 1) {
+            return false;
+        }
+        return is_dir($this->context->trackerRoot . '/' . get_cache_path($area) . '/' . $name);
     }
 
     /**

@@ -168,6 +168,7 @@ What is checked on save:
 - unknown settings sections are rejected;
 - domains and alias — format and overlap with other campaigns (`domain_rejected`);
 - uniqueness, events, conversion statuses, postbacks, funnel steps and MVT tests — by the admin panel's own rules (for example, a built-in status cannot be removed and a postback cannot reference a missing status);
+- landing folders used in flow steps and Safe Page folders must already be uploaded — otherwise a flow would lead nowhere;
 - finally the settings are trial-loaded by the tracker's model: if the tracker could not read them, nothing is saved.
 
 A rejected request changes nothing. If `POST /campaigns` with `settings` fails validation, no campaign is created.

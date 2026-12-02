@@ -161,6 +161,8 @@ class ManagementApiHttpTest extends TestCase
             ['settings' => ['no_such_section' => true]],
             ['settings' => ['white' => 'not an object']],
             ['settings' => ['statistics' => ['tables' => []]]],
+            ['settings' => ['black' => ['flows' => [['name' => 'X', 'filters' => [], 'steps' => [['action' => 'folder', 'folders' => [['name' => 'not-uploaded', 'weight' => 100]]]]]]]]],
+            ['settings' => ['white' => ['action' => 'folder', 'folders' => ['not-uploaded']]]],
             ['settings' => ['black' => ['flows' => [['name' => 'X', 'steps' => [['action' => 'redirect', 'redirect' => ['urls' => [['url' => 'nope']]]]]]]]]],
             ['name' => ''],
             [],

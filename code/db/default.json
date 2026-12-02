@@ -17,12 +17,12 @@
     "redirect": {
       "type": "302",
       "urls": [
-        "https://ya.ru",
+        "https://example.com",
         "https://google.com"
       ]
     },
     "curls": [
-      "https://www.9111.ru/"
+      "https://example.com/"
     ],
     "errorcodes": [
       "200"
@@ -83,8 +83,8 @@
             "redirect": {
               "urls": [
                 {
-                  "url": "https://www.rolltrk.com/DHSF7PS/2QM39NQ/",
-                  "label": "rolltrk.com",
+                  "url": "https://example.com/offer?clickid={clickid}",
+                  "label": "example.com",
                   "weight": 100
                 }
               ],
@@ -422,14 +422,42 @@
   },
   "conversions": {
     "statuses": [
-      {"name": "Lead", "aliases": ["lead", "pending", "hold"]},
-      {"name": "Purchase", "aliases": ["purchase", "approved", "sale"]},
-      {"name": "Reject", "aliases": ["reject", "declined"]},
-      {"name": "Trash", "aliases": ["trash", "invalid"]}
+      {
+        "name": "Lead",
+        "aliases": [
+          "lead",
+          "pending",
+          "hold"
+        ]
+      },
+      {
+        "name": "Purchase",
+        "aliases": [
+          "purchase",
+          "approved",
+          "sale"
+        ]
+      },
+      {
+        "name": "Reject",
+        "aliases": [
+          "reject",
+          "declined"
+        ]
+      },
+      {
+        "name": "Trash",
+        "aliases": [
+          "trash",
+          "invalid"
+        ]
+      }
     ],
     "deduplication": {
       "enabled": true,
-      "transaction_id_parameters": ["tid"],
+      "transaction_id_parameters": [
+        "tid"
+      ],
       "paid_repeat_without_tid": "reject"
     },
     "form": {
@@ -445,15 +473,6 @@
       "enabled": false,
       "keys": []
     },
-    "s2s": [
-      {
-        "url": "https://eu.roerads.com/conversion/aid/45141/ed52562686164ba2?click_id={hash:clickid}",
-        "method": "GET",
-        "statuses": [
-          "Purchase"
-        ],
-        "events": []
-      }
-    ]
+    "s2s": []
   }
 }
