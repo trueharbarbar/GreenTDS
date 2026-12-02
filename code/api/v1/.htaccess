@@ -1,0 +1,11 @@
+# GreenTDS Management API — Apache routing.
+# nginx users: see docs/en/management-api.md for the equivalent location block.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Keep the Authorization header visible to PHP under CGI/FPM.
+    RewriteCond %{HTTP:Authorization} .+
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    # Everything under /api/v1/ is handled by the front controller.
+    RewriteRule ^ index.php [L]
+</IfModule>
