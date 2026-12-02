@@ -95,6 +95,10 @@ $headerDateConfig = [
                                     </span>
                                 </a>
                                 <?php endif; ?>
+                                <a class="nav-link" href="apidocs.php" title="Management API reference">
+                                    <i class="bi bi-braces"></i>
+                                    <span>API</span>
+                                </a>
                                 <a class="nav-link" href="#" id="openSettings">
                                     <i class="bi bi-gear"></i>
                                     <span>Settings</span>

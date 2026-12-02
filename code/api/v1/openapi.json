@@ -88,6 +88,13 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "status": "ok",
+                    "version": "1.0.0",
+                    "time": 1796235332
+                  }
                 }
               }
             }
@@ -136,6 +143,18 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "1d895e95f68b",
+                    "name": "Reporting bot",
+                    "scopes": [
+                      "stats:read",
+                      "campaigns:read"
+                    ],
+                    "expiresAt": 1804011332,
+                    "ip": "203.0.113.7"
                   }
                 }
               }
@@ -189,6 +208,20 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "campaigns:read": "List campaigns and read their full settings (includes campaign API and postback keys).",
+                    "campaigns:write": "Create, edit, rename, clone and delete campaigns and their saved statistics tables.",
+                    "stats:read": "Read statistics, dashboards and click logs.",
+                    "settings:read": "Read common settings: trafficback URL, timezone, table layouts.",
+                    "settings:write": "Change common settings.",
+                    "files:read": "List and read landing and safe page files.",
+                    "files:write": "Upload, edit and delete landing and safe page files. Uploaded PHP is executed by the tracker.",
+                    "system:read": "Read system status, logs, backup list, database summary and the API audit trail.",
+                    "system:write": "Change system settings, create/restore/delete backups, delete statistics, compact the database.",
+                    "*": "Everything above."
+                  }
                 }
               }
             }
@@ -237,6 +270,68 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "filterOperators": [
+                      "=",
+                      "!=",
+                      "in",
+                      "not_in",
+                      "is_null",
+                      "is_not_null"
+                    ],
+                    "dashboard": {
+                      "columns": [
+                        "clicks",
+                        "uniques",
+                        "conversion",
+                        "revenue",
+                        "…"
+                      ],
+                      "filterFields": [
+                        "country",
+                        "os",
+                        "flow",
+                        "status",
+                        "…"
+                      ]
+                    },
+                    "statistics": {
+                      "groupBy": [
+                        "date",
+                        "country",
+                        "os",
+                        "flow",
+                        "landing",
+                        "…"
+                      ],
+                      "filterFields": [
+                        "country",
+                        "os",
+                        "flow",
+                        "landing",
+                        "status",
+                        "…"
+                      ]
+                    },
+                    "clicks": {
+                      "views": [
+                        "allowed",
+                        "blocked",
+                        "leads",
+                        "trafficback"
+                      ],
+                      "sortFields": [
+                        "time",
+                        "country",
+                        "status",
+                        "…"
+                      ],
+                      "maxPageSize": 5000
+                    },
+                    "customFields": "Any URL parameter captured with the click is addressable as \"param.<name>\" in filters, grouping and sorting."
                   }
                 }
               }
@@ -291,6 +386,24 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 5,
+                      "name": "Summer sale",
+                      "alias": "vq15ocv",
+                      "domains": [
+                        "shop.example.com"
+                      ]
+                    },
+                    {
+                      "id": 6,
+                      "name": "Winter test",
+                      "alias": "77w3l3v",
+                      "domains": []
+                    }
+                  ]
                 }
               }
             }
@@ -340,6 +453,75 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "id": 5,
+                    "name": "Summer sale",
+                    "settings": {
+                      "domains": [
+                        "shop.example.com"
+                      ],
+                      "alias": "vq15ocv",
+                      "apikey": "9243A1F0-52C7-4E0B-9D11-6C2F0B7E4A10",
+                      "saveuserflow": false,
+                      "uniqueness": {
+                        "enabled": true,
+                        "method": "cookie_ip_ua",
+                        "ttl_hours": 48,
+                        "get_parameter": ""
+                      },
+                      "white": {
+                        "action": "error",
+                        "errorcodes": [
+                          "404"
+                        ],
+                        "filters": {
+                          "condition": "AND",
+                          "rules": []
+                        }
+                      },
+                      "black": {
+                        "jsconnect": "redirect",
+                        "flows": [
+                          {
+                            "name": "Main",
+                            "filters": [],
+                            "distribution": "weighted",
+                            "steps": [
+                              {
+                                "action": "redirect",
+                                "folders": [],
+                                "redirect": {
+                                  "type": 302,
+                                  "urls": [
+                                    {
+                                      "url": "https://offer.example/a?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 75
+                                    },
+                                    {
+                                      "url": "https://offer.example/b?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 25
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "postback": {
+                        "pbkey": {
+                          "enabled": false,
+                          "keys": []
+                        },
+                        "s2s": []
+                      },
+                      "…": "scripts, events, conversions, statistics — see GET /campaigns/{id} on your installation"
+                    }
+                  }
                 }
               }
             }
@@ -370,6 +552,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CampaignCreate"
+              },
+              "example": {
+                "name": "Summer sale",
+                "settings": {
+                  "domains": [
+                    "shop.example.com"
+                  ]
+                }
               }
             }
           }
@@ -399,6 +589,75 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 5,
+                    "name": "Summer sale",
+                    "settings": {
+                      "domains": [
+                        "shop.example.com"
+                      ],
+                      "alias": "vq15ocv",
+                      "apikey": "9243A1F0-52C7-4E0B-9D11-6C2F0B7E4A10",
+                      "saveuserflow": false,
+                      "uniqueness": {
+                        "enabled": true,
+                        "method": "cookie_ip_ua",
+                        "ttl_hours": 48,
+                        "get_parameter": ""
+                      },
+                      "white": {
+                        "action": "error",
+                        "errorcodes": [
+                          "404"
+                        ],
+                        "filters": {
+                          "condition": "AND",
+                          "rules": []
+                        }
+                      },
+                      "black": {
+                        "jsconnect": "redirect",
+                        "flows": [
+                          {
+                            "name": "Main",
+                            "filters": [],
+                            "distribution": "weighted",
+                            "steps": [
+                              {
+                                "action": "redirect",
+                                "folders": [],
+                                "redirect": {
+                                  "type": 302,
+                                  "urls": [
+                                    {
+                                      "url": "https://offer.example/a?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 75
+                                    },
+                                    {
+                                      "url": "https://offer.example/b?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 25
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "postback": {
+                        "pbkey": {
+                          "enabled": false,
+                          "keys": []
+                        },
+                        "s2s": []
+                      },
+                      "…": "scripts, events, conversions, statistics — see GET /campaigns/{id} on your installation"
                     }
                   }
                 }
@@ -433,7 +692,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "description": "Required scope: `campaigns:read`."
@@ -460,6 +720,75 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 5,
+                    "name": "Summer sale v2",
+                    "settings": {
+                      "domains": [
+                        "shop.example.com"
+                      ],
+                      "alias": "vq15ocv",
+                      "apikey": "9243A1F0-52C7-4E0B-9D11-6C2F0B7E4A10",
+                      "saveuserflow": false,
+                      "uniqueness": {
+                        "enabled": true,
+                        "method": "cookie_ip_ua",
+                        "ttl_hours": 48,
+                        "get_parameter": ""
+                      },
+                      "white": {
+                        "action": "error",
+                        "errorcodes": [
+                          "404"
+                        ],
+                        "filters": {
+                          "condition": "AND",
+                          "rules": []
+                        }
+                      },
+                      "black": {
+                        "jsconnect": "redirect",
+                        "flows": [
+                          {
+                            "name": "Main",
+                            "filters": [],
+                            "distribution": "weighted",
+                            "steps": [
+                              {
+                                "action": "redirect",
+                                "folders": [],
+                                "redirect": {
+                                  "type": 302,
+                                  "urls": [
+                                    {
+                                      "url": "https://offer.example/a?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 75
+                                    },
+                                    {
+                                      "url": "https://offer.example/b?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 25
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "postback": {
+                        "pbkey": {
+                          "enabled": false,
+                          "keys": []
+                        },
+                        "s2s": []
+                      },
+                      "…": "scripts, events, conversions, statistics — see GET /campaigns/{id} on your installation"
                     }
                   }
                 }
@@ -495,7 +824,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "requestBody": {
@@ -504,6 +834,86 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CampaignPatch"
+              },
+              "example": {
+                "name": "Summer sale v2",
+                "settings": {
+                  "uniqueness": {
+                    "enabled": true,
+                    "ttl_hours": 48
+                  },
+                  "black": {
+                    "flows": [
+                      {
+                        "name": "FB traffic",
+                        "filters": {
+                          "condition": "AND",
+                          "rules": [
+                            {
+                              "id": "urlparam",
+                              "field": "urlparam",
+                              "type": "string",
+                              "input": "text",
+                              "operator": "param_in",
+                              "value": [
+                                "src",
+                                "fb,meta"
+                              ]
+                            }
+                          ],
+                          "valid": true
+                        },
+                        "distribution": "weighted",
+                        "steps": [
+                          {
+                            "action": "redirect",
+                            "redirect": {
+                              "type": 302,
+                              "urls": [
+                                {
+                                  "url": "https://offer.example/a?click={clickid}",
+                                  "weight": 3
+                                },
+                                {
+                                  "url": "https://offer.example/b?click={clickid}",
+                                  "weight": 1
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "name": "Everything else",
+                        "filters": [],
+                        "steps": [
+                          {
+                            "action": "folder",
+                            "folders": [
+                              {
+                                "name": "promo1",
+                                "weight": 100
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "postback": {
+                    "s2s": [
+                      {
+                        "url": "https://network.example/postback?click={clickid}&status={status}&sum={payout}",
+                        "method": "GET",
+                        "statuses": [
+                          "Lead",
+                          "Purchase"
+                        ],
+                        "events": []
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
@@ -547,7 +957,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "description": "Required scope: `campaigns:write`."
@@ -576,6 +987,75 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 7,
+                    "name": "Summer sale (copy)",
+                    "settings": {
+                      "domains": [
+                        "shop.example.com"
+                      ],
+                      "alias": "vq15ocv",
+                      "apikey": "9243A1F0-52C7-4E0B-9D11-6C2F0B7E4A10",
+                      "saveuserflow": false,
+                      "uniqueness": {
+                        "enabled": true,
+                        "method": "cookie_ip_ua",
+                        "ttl_hours": 48,
+                        "get_parameter": ""
+                      },
+                      "white": {
+                        "action": "error",
+                        "errorcodes": [
+                          "404"
+                        ],
+                        "filters": {
+                          "condition": "AND",
+                          "rules": []
+                        }
+                      },
+                      "black": {
+                        "jsconnect": "redirect",
+                        "flows": [
+                          {
+                            "name": "Main",
+                            "filters": [],
+                            "distribution": "weighted",
+                            "steps": [
+                              {
+                                "action": "redirect",
+                                "folders": [],
+                                "redirect": {
+                                  "type": 302,
+                                  "urls": [
+                                    {
+                                      "url": "https://offer.example/a?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 75
+                                    },
+                                    {
+                                      "url": "https://offer.example/b?click={clickid}",
+                                      "label": "offer.example",
+                                      "weight": 25
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "postback": {
+                        "pbkey": {
+                          "enabled": false,
+                          "keys": []
+                        },
+                        "s2s": []
+                      },
+                      "…": "scripts, events, conversions, statistics — see GET /campaigns/{id} on your installation"
                     }
                   }
                 }
@@ -611,7 +1091,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "requestBody": {
@@ -629,6 +1110,9 @@
                     "maxLength": 255
                   }
                 }
+              },
+              "example": {
+                "name": "Summer sale (copy)"
               }
             }
           }
@@ -660,76 +1144,22 @@
                       "type": "object"
                     }
                   }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationFailed"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "description": "Campaign id."
-          },
-          {
-            "name": "status",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "Required scope: `campaigns:read`."
-      }
-    },
-    "/campaigns/{id}/report-fields": {
-      "get": {
-        "summary": "Statistics columns available for this campaign",
-        "tags": [
-          "campaigns"
-        ],
-        "x-required-scope": "stats:read",
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {
-                      "type": "object"
-                    },
-                    "meta": {
-                      "type": "object"
-                    }
+                },
+                "example": {
+                  "data": {
+                    "status": "Purchase",
+                    "usages": [
+                      {
+                        "type": "s2s_postback",
+                        "index": 0
+                      },
+                      {
+                        "type": "statistics_table",
+                        "name": "Geo report"
+                      }
+                    ],
+                    "conversionHistoryRows": 20,
+                    "clicksWithCurrentStatus": 18
                   }
                 }
               }
@@ -763,7 +1193,140 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Purchase",
+            "description": "Conversion status name or alias."
+          }
+        ],
+        "description": "Required scope: `campaigns:read`."
+      }
+    },
+    "/campaigns/{id}/report-fields": {
+      "get": {
+        "summary": "Statistics columns available for this campaign",
+        "tags": [
+          "campaigns"
+        ],
+        "x-required-scope": "stats:read",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "columns": [
+                      {
+                        "field": "clicks"
+                      },
+                      {
+                        "field": "uniques"
+                      },
+                      {
+                        "field": "conversion"
+                      },
+                      {
+                        "field": "revenue"
+                      },
+                      {
+                        "field": "event.scroll_50.count",
+                        "title": "Scroll 50% — Count",
+                        "event_metric": true
+                      }
+                    ],
+                    "groupBy": [
+                      "date",
+                      "country",
+                      "isp",
+                      "lang",
+                      "os",
+                      "osver",
+                      "device",
+                      "brand",
+                      "model",
+                      "client",
+                      "clientver",
+                      "flow",
+                      "step",
+                      "landing"
+                    ],
+                    "filterFields": [
+                      "country",
+                      "lang",
+                      "os",
+                      "device",
+                      "flow",
+                      "step",
+                      "landing",
+                      "path",
+                      "status",
+                      "reason"
+                    ],
+                    "conversionStatuses": [
+                      "Lead",
+                      "Purchase",
+                      "Reject",
+                      "Trash"
+                    ],
+                    "timezone": "Europe/Moscow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "description": "Required scope: `stats:read`."
@@ -811,6 +1374,37 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 5,
+                      "name": "Summer sale",
+                      "clicks": 400,
+                      "conversion": 40,
+                      "revenue": 500.0,
+                      "roi": 2400.0
+                    },
+                    {
+                      "id": 6,
+                      "name": "Winter test",
+                      "clicks": null,
+                      "conversion": null,
+                      "revenue": null,
+                      "roi": null
+                    }
+                  ],
+                  "meta": {
+                    "from": 1793480400,
+                    "to": 1796072399,
+                    "timezone": "Europe/Moscow",
+                    "columns": [
+                      "clicks",
+                      "conversion",
+                      "revenue",
+                      "roi"
+                    ]
+                  }
                 }
               }
             }
@@ -841,7 +1435,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today."
+            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today.",
+            "example": "2026-11-01"
           },
           {
             "name": "to",
@@ -849,7 +1444,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period end (inclusive), same formats. Default: today."
+            "description": "Period end (inclusive), same formats. Default: today.",
+            "example": "2026-11-30"
           },
           {
             "name": "timezone",
@@ -866,7 +1462,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Comma-separated metrics. Default: the dashboard layout."
+            "description": "Comma-separated metrics. Default: the dashboard layout.",
+            "example": "clicks,conversion,revenue,roi"
           },
           {
             "name": "filters",
@@ -874,7 +1471,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "URL-encoded JSON Filters object."
+            "description": "URL-encoded JSON Filters object.",
+            "example": "{\"rules\":[{\"field\":\"country\",\"operator\":\"in\",\"value\":[\"US\",\"DE\"]}]}"
           }
         ],
         "description": "Required scope: `stats:read`."
@@ -904,6 +1502,52 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "rows": [
+                      {
+                        "group": "DE",
+                        "clicks": 67,
+                        "conversion": 13,
+                        "revenue": 325.0,
+                        "children": [
+                          {
+                            "group": "2026-11-28",
+                            "clicks": 30,
+                            "conversion": 6,
+                            "revenue": 150.0
+                          },
+                          {
+                            "group": "2026-11-29",
+                            "clicks": 37,
+                            "conversion": 7,
+                            "revenue": 175.0
+                          }
+                        ]
+                      },
+                      {
+                        "group": "US",
+                        "clicks": 66,
+                        "conversion": 14,
+                        "revenue": 0.0
+                      }
+                    ],
+                    "totals": {
+                      "clicks": 133,
+                      "conversion": 27,
+                      "revenue": 325.0
+                    }
+                  },
+                  "meta": {
+                    "from": 1793480400,
+                    "to": 1796072399,
+                    "timezone": "Europe/Moscow",
+                    "groupBy": [
+                      "country",
+                      "date"
+                    ]
                   }
                 }
               }
@@ -938,7 +1582,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "requestBody": {
@@ -947,6 +1592,44 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReportQuery"
+              },
+              "example": {
+                "from": "2026-11-01",
+                "to": "2026-11-30",
+                "timezone": "Europe/Moscow",
+                "columns": [
+                  "clicks",
+                  "conversion",
+                  "revenue"
+                ],
+                "groupBy": [
+                  "country",
+                  "date"
+                ],
+                "filters": {
+                  "condition": "AND",
+                  "rules": [
+                    {
+                      "field": "country",
+                      "operator": "in",
+                      "value": [
+                        "US",
+                        "DE"
+                      ]
+                    },
+                    {
+                      "field": "param.utm_source",
+                      "operator": "=",
+                      "value": "fb"
+                    }
+                  ]
+                },
+                "orderBy": [
+                  {
+                    "field": "clicks",
+                    "dir": "desc"
+                  }
+                ]
               }
             }
           }
@@ -981,6 +1664,52 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "name": "Geo report",
+                      "columns": [
+                        {
+                          "field": "clicks"
+                        },
+                        {
+                          "field": "conversion"
+                        },
+                        {
+                          "field": "revenue"
+                        },
+                        {
+                          "field": "custom.rpc",
+                          "title": "Revenue per click",
+                          "formula": "revenue/clicks",
+                          "format": "number",
+                          "decimals": 3,
+                          "custom": true
+                        }
+                      ],
+                      "groupBy": [
+                        "country"
+                      ],
+                      "filters": {
+                        "condition": "AND",
+                        "rules": [
+                          {
+                            "field": "os",
+                            "operator": "!=",
+                            "value": "Windows"
+                          }
+                        ]
+                      },
+                      "orderBy": [
+                        {
+                          "field": "clicks",
+                          "dir": "desc"
+                        }
+                      ],
+                      "mvt": null
+                    }
+                  ]
                 }
               }
             }
@@ -1013,7 +1742,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "description": "Required scope: `campaigns:read`."
@@ -1041,6 +1771,50 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "name": "Geo report",
+                    "columns": [
+                      {
+                        "field": "clicks"
+                      },
+                      {
+                        "field": "conversion"
+                      },
+                      {
+                        "field": "revenue"
+                      },
+                      {
+                        "field": "custom.rpc",
+                        "title": "Revenue per click",
+                        "formula": "revenue/clicks",
+                        "format": "number",
+                        "decimals": 3,
+                        "custom": true
+                      }
+                    ],
+                    "groupBy": [
+                      "country"
+                    ],
+                    "filters": {
+                      "condition": "AND",
+                      "rules": [
+                        {
+                          "field": "os",
+                          "operator": "!=",
+                          "value": "Windows"
+                        }
+                      ]
+                    },
+                    "orderBy": [
+                      {
+                        "field": "clicks",
+                        "dir": "desc"
+                      }
+                    ],
+                    "mvt": null
                   }
                 }
               }
@@ -1077,7 +1851,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           }
         ],
         "requestBody": {
@@ -1086,6 +1861,40 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReportTable"
+              },
+              "example": {
+                "name": "Geo report",
+                "columns": [
+                  "clicks",
+                  "conversion",
+                  "revenue",
+                  {
+                    "field": "custom.rpc",
+                    "custom": true,
+                    "title": "Revenue per click",
+                    "formula": "revenue/clicks",
+                    "decimals": 3
+                  }
+                ],
+                "groupBy": [
+                  "country"
+                ],
+                "filters": {
+                  "condition": "AND",
+                  "rules": [
+                    {
+                      "field": "os",
+                      "operator": "!=",
+                      "value": "Windows"
+                    }
+                  ]
+                },
+                "orderBy": [
+                  {
+                    "field": "clicks",
+                    "dir": "desc"
+                  }
+                ]
               }
             }
           }
@@ -1118,6 +1927,51 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "name": "Geo report v2",
+                    "columns": [
+                      {
+                        "field": "clicks"
+                      },
+                      {
+                        "field": "conversion"
+                      },
+                      {
+                        "field": "revenue"
+                      },
+                      {
+                        "field": "custom.rpc",
+                        "title": "Revenue per click",
+                        "formula": "revenue/clicks",
+                        "format": "number",
+                        "decimals": 3,
+                        "custom": true
+                      }
+                    ],
+                    "groupBy": [
+                      "country",
+                      "os"
+                    ],
+                    "filters": {
+                      "condition": "AND",
+                      "rules": [
+                        {
+                          "field": "os",
+                          "operator": "!=",
+                          "value": "Windows"
+                        }
+                      ]
+                    },
+                    "orderBy": [
+                      {
+                        "field": "clicks",
+                        "dir": "desc"
+                      }
+                    ],
+                    "mvt": null
+                  }
                 }
               }
             }
@@ -1153,7 +2007,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           },
           {
             "name": "name",
@@ -1162,7 +2017,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Saved statistics table name (URL-encoded)."
+            "description": "Saved statistics table name (URL-encoded).",
+            "example": "Geo report"
           }
         ],
         "requestBody": {
@@ -1171,6 +2027,41 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReportTable"
+              },
+              "example": {
+                "name": "Geo report v2",
+                "columns": [
+                  "clicks",
+                  "conversion",
+                  "revenue",
+                  {
+                    "field": "custom.rpc",
+                    "custom": true,
+                    "title": "Revenue per click",
+                    "formula": "revenue/clicks",
+                    "decimals": 3
+                  }
+                ],
+                "groupBy": [
+                  "country",
+                  "os"
+                ],
+                "filters": {
+                  "condition": "AND",
+                  "rules": [
+                    {
+                      "field": "os",
+                      "operator": "!=",
+                      "value": "Windows"
+                    }
+                  ]
+                },
+                "orderBy": [
+                  {
+                    "field": "clicks",
+                    "dir": "desc"
+                  }
+                ]
               }
             }
           }
@@ -1215,7 +2106,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           },
           {
             "name": "name",
@@ -1224,7 +2116,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Saved statistics table name (URL-encoded)."
+            "description": "Saved statistics table name (URL-encoded).",
+            "example": "Geo report"
           }
         ],
         "description": "Required scope: `campaigns:write`."
@@ -1254,6 +2147,40 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "rows": [
+                      {
+                        "group": "DE",
+                        "clicks": 67,
+                        "conversion": 13,
+                        "revenue": 325.0,
+                        "custom.rpc": 4.851
+                      },
+                      {
+                        "group": "US",
+                        "clicks": 66,
+                        "conversion": 14,
+                        "revenue": 0.0,
+                        "custom.rpc": 0.0
+                      }
+                    ],
+                    "totals": {
+                      "clicks": 133,
+                      "conversion": 27,
+                      "revenue": 325.0,
+                      "custom.rpc": 2.444
+                    }
+                  },
+                  "meta": {
+                    "from": 1793480400,
+                    "to": 1796072399,
+                    "timezone": "Europe/Moscow",
+                    "groupBy": [
+                      "country"
+                    ]
                   }
                 }
               }
@@ -1287,7 +2214,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           },
           {
             "name": "name",
@@ -1296,7 +2224,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Saved statistics table name (URL-encoded)."
+            "description": "Saved statistics table name (URL-encoded).",
+            "example": "Geo report"
           },
           {
             "name": "from",
@@ -1304,7 +2233,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today."
+            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today.",
+            "example": "2026-11-01"
           },
           {
             "name": "to",
@@ -1312,7 +2242,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period end (inclusive), same formats. Default: today."
+            "description": "Period end (inclusive), same formats. Default: today.",
+            "example": "2026-11-30"
           },
           {
             "name": "timezone",
@@ -1357,6 +2288,11 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "copiedTo": 2
+                  }
                 }
               }
             }
@@ -1389,7 +2325,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           },
           {
             "name": "name",
@@ -1398,7 +2335,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Saved statistics table name (URL-encoded)."
+            "description": "Saved statistics table name (URL-encoded).",
+            "example": "Geo report"
           }
         ],
         "requestBody": {
@@ -1418,6 +2356,12 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "targetCampaignIds": [
+                  6,
+                  7
+                ]
               }
             }
           }
@@ -1453,6 +2397,53 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 391,
+                      "campaign_id": 5,
+                      "time": 1796109282,
+                      "ip": "198.51.100.140",
+                      "country": "DE",
+                      "lang": "en",
+                      "os": "Android",
+                      "osver": 14,
+                      "device": "mobile",
+                      "brand": "Samsung",
+                      "model": "Galaxy S23",
+                      "isp": "Example ISP",
+                      "client": "Chrome",
+                      "clientver": 126,
+                      "ua": "Mozilla/5.0 (Linux; Android 14) …",
+                      "userid": "user90",
+                      "unique_hash": null,
+                      "unique_flags": 3,
+                      "clickid": "Slqprt95t4JJ5moSus18Yg",
+                      "flow": "Main",
+                      "path": [
+                        "promo1"
+                      ],
+                      "step": 0,
+                      "params": {
+                        "utm_source": "fb",
+                        "sub1": "c5"
+                      },
+                      "leaddata": null,
+                      "status": "Purchase",
+                      "cost": 0.05,
+                      "payout": 25
+                    }
+                  ],
+                  "meta": {
+                    "from": 1793480400,
+                    "to": 1796072399,
+                    "timezone": "Europe/Moscow",
+                    "view": "leads",
+                    "page": 1,
+                    "size": 2,
+                    "lastPage": 10
+                  }
                 }
               }
             }
@@ -1485,7 +2476,8 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
           },
           {
             "name": "view",
@@ -1498,7 +2490,9 @@
                 "leads"
               ],
               "default": "allowed"
-            }
+            },
+            "example": "leads",
+            "description": "Which log to read."
           },
           {
             "name": "from",
@@ -1506,7 +2500,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today."
+            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today.",
+            "example": "2026-11-01"
           },
           {
             "name": "to",
@@ -1514,7 +2509,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period end (inclusive), same formats. Default: today."
+            "description": "Period end (inclusive), same formats. Default: today.",
+            "example": "2026-11-30"
           },
           {
             "name": "timezone",
@@ -1532,7 +2528,8 @@
               "type": "integer",
               "minimum": 1,
               "default": 1
-            }
+            },
+            "description": "Page number, starting at 1."
           },
           {
             "name": "size",
@@ -1542,7 +2539,9 @@
               "minimum": 1,
               "maximum": 5000,
               "default": 100
-            }
+            },
+            "example": 2,
+            "description": "Rows per page."
           },
           {
             "name": "sort",
@@ -1551,7 +2550,8 @@
               "type": "string",
               "default": "time"
             },
-            "description": "A click column or param.<name>."
+            "description": "A click column or param.<name>.",
+            "example": "time"
           },
           {
             "name": "dir",
@@ -1563,7 +2563,9 @@
                 "desc"
               ],
               "default": "desc"
-            }
+            },
+            "example": "desc",
+            "description": "Sort direction."
           },
           {
             "name": "filters",
@@ -1571,7 +2573,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "URL-encoded JSON Filters object."
+            "description": "URL-encoded JSON Filters object.",
+            "example": "{\"rules\":[{\"field\":\"status\",\"operator\":\"=\",\"value\":\"Purchase\"}]}"
           },
           {
             "name": "search",
@@ -1613,6 +2616,36 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 11225,
+                      "time": 1796231755,
+                      "ip": "203.0.113.9",
+                      "country": "US",
+                      "lang": "en",
+                      "os": "Linux",
+                      "osver": 6.1,
+                      "device": "desktop",
+                      "brand": "",
+                      "model": "",
+                      "isp": "Example Hosting",
+                      "client": "curl",
+                      "clientver": 8.5,
+                      "ua": "curl/8.5.0",
+                      "params": []
+                    }
+                  ],
+                  "meta": {
+                    "from": 1793480400,
+                    "to": 1796072399,
+                    "timezone": "Europe/Moscow",
+                    "view": "trafficback",
+                    "page": 1,
+                    "size": 1,
+                    "lastPage": 88
+                  }
                 }
               }
             }
@@ -1643,7 +2676,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today."
+            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today.",
+            "example": "2026-11-30"
           },
           {
             "name": "to",
@@ -1651,7 +2685,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period end (inclusive), same formats. Default: today."
+            "description": "Period end (inclusive), same formats. Default: today.",
+            "example": "2026-11-30"
           },
           {
             "name": "timezone",
@@ -1669,7 +2704,8 @@
               "type": "integer",
               "minimum": 1,
               "default": 1
-            }
+            },
+            "description": "Page number, starting at 1."
           },
           {
             "name": "size",
@@ -1679,7 +2715,9 @@
               "minimum": 1,
               "maximum": 5000,
               "default": 100
-            }
+            },
+            "example": 1,
+            "description": "Rows per page."
           },
           {
             "name": "sort",
@@ -1700,7 +2738,8 @@
                 "desc"
               ],
               "default": "desc"
-            }
+            },
+            "description": "Sort direction."
           },
           {
             "name": "filters",
@@ -1739,6 +2778,42 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "id": 391,
+                    "campaign_id": 5,
+                    "time": 1796109282,
+                    "ip": "198.51.100.140",
+                    "country": "DE",
+                    "lang": "en",
+                    "os": "Android",
+                    "osver": 14,
+                    "device": "mobile",
+                    "brand": "Samsung",
+                    "model": "Galaxy S23",
+                    "isp": "Example ISP",
+                    "client": "Chrome",
+                    "clientver": 126,
+                    "ua": "Mozilla/5.0 (Linux; Android 14) …",
+                    "userid": "user90",
+                    "unique_hash": null,
+                    "unique_flags": 3,
+                    "clickid": "Slqprt95t4JJ5moSus18Yg",
+                    "flow": "Main",
+                    "path": [
+                      "promo1"
+                    ],
+                    "step": 0,
+                    "params": {
+                      "utm_source": "fb",
+                      "sub1": "c5"
+                    },
+                    "leaddata": null,
+                    "status": "Purchase",
+                    "cost": 0.05,
+                    "payout": 25
+                  }
                 }
               }
             }
@@ -1769,7 +2844,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "Slqprt95t4JJ5moSus18Yg",
+            "description": "Click id, as passed to offers in {clickid}."
           }
         ],
         "description": "Required scope: `stats:read`."
@@ -1800,67 +2877,64 @@
                       "type": "object"
                     }
                   }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationFailed"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "description": "Campaign id."
-          }
-        ],
-        "description": "Required scope: `campaigns:read`."
-      }
-    },
-    "/campaigns/{id}/click-layouts/{view}": {
-      "put": {
-        "summary": "Set the admin panel layout of one click table",
-        "tags": [
-          "clicks"
-        ],
-        "x-required-scope": "campaigns:write",
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {
-                      "type": "object"
+                },
+                "example": {
+                  "data": {
+                    "allowed": {
+                      "columns": [
+                        {
+                          "field": "time",
+                          "width": -1
+                        },
+                        {
+                          "field": "country",
+                          "width": -1
+                        },
+                        {
+                          "field": "flow",
+                          "width": -1
+                        }
+                      ],
+                      "filters": null
                     },
-                    "meta": {
-                      "type": "object"
+                    "blocked": {
+                      "columns": [
+                        {
+                          "field": "time",
+                          "width": -1
+                        },
+                        {
+                          "field": "reason",
+                          "width": -1
+                        }
+                      ],
+                      "filters": {
+                        "condition": "AND",
+                        "rules": [
+                          {
+                            "field": "reason",
+                            "operator": "=",
+                            "value": "bot"
+                          }
+                        ]
+                      }
+                    },
+                    "leads": {
+                      "columns": [
+                        {
+                          "field": "time",
+                          "width": -1
+                        },
+                        {
+                          "field": "status",
+                          "width": -1
+                        },
+                        {
+                          "field": "payout",
+                          "width": -1
+                        }
+                      ],
+                      "filters": null
                     }
                   }
                 }
@@ -1895,7 +2969,144 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Campaign id."
+            "description": "Campaign id.",
+            "example": 5
+          }
+        ],
+        "description": "Required scope: `campaigns:read`."
+      }
+    },
+    "/campaigns/{id}/click-layouts/{view}": {
+      "put": {
+        "summary": "Set the admin panel layout of one click table",
+        "tags": [
+          "clicks"
+        ],
+        "x-required-scope": "campaigns:write",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "allowed": {
+                      "columns": [
+                        {
+                          "field": "time",
+                          "width": -1
+                        },
+                        {
+                          "field": "country",
+                          "width": -1
+                        },
+                        {
+                          "field": "flow",
+                          "width": -1
+                        }
+                      ],
+                      "filters": null
+                    },
+                    "blocked": {
+                      "columns": [
+                        {
+                          "field": "time",
+                          "width": -1
+                        },
+                        {
+                          "field": "ip",
+                          "width": -1
+                        },
+                        {
+                          "field": "country",
+                          "width": -1
+                        },
+                        {
+                          "field": "reason",
+                          "width": -1
+                        },
+                        {
+                          "field": "param.utm_source",
+                          "width": -1
+                        }
+                      ],
+                      "filters": {
+                        "condition": "AND",
+                        "rules": [
+                          {
+                            "field": "reason",
+                            "operator": "=",
+                            "value": "bot"
+                          }
+                        ]
+                      }
+                    },
+                    "leads": {
+                      "columns": [
+                        {
+                          "field": "time",
+                          "width": -1
+                        },
+                        {
+                          "field": "status",
+                          "width": -1
+                        },
+                        {
+                          "field": "payout",
+                          "width": -1
+                        }
+                      ],
+                      "filters": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Campaign id.",
+            "example": 5
           },
           {
             "name": "view",
@@ -1908,7 +3119,9 @@
                 "blocked",
                 "leads"
               ]
-            }
+            },
+            "example": "blocked",
+            "description": "Click table the layout belongs to."
           }
         ],
         "requestBody": {
@@ -1917,6 +3130,24 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Layout"
+              },
+              "example": {
+                "columns": [
+                  "time",
+                  "ip",
+                  "country",
+                  "reason",
+                  "param.utm_source"
+                ],
+                "filters": {
+                  "rules": [
+                    {
+                      "field": "reason",
+                      "operator": "=",
+                      "value": "bot"
+                    }
+                  ]
+                }
               }
             }
           }
@@ -1947,6 +3178,48 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "trafficBackUrl": "https://example.org/",
+                    "timezone": "Europe/Moscow",
+                    "layouts": {
+                      "dashboard": {
+                        "columns": [
+                          {
+                            "field": "clicks",
+                            "width": 81
+                          },
+                          {
+                            "field": "revenue",
+                            "width": -1
+                          },
+                          {
+                            "field": "roi",
+                            "width": -1
+                          }
+                        ],
+                        "filters": null
+                      },
+                      "trafficback": {
+                        "columns": [
+                          {
+                            "field": "time",
+                            "width": -1
+                          },
+                          {
+                            "field": "ip",
+                            "width": -1
+                          },
+                          {
+                            "field": "country",
+                            "width": -1
+                          }
+                        ],
+                        "filters": null
+                      }
                     }
                   }
                 }
@@ -1998,6 +3271,48 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "trafficBackUrl": "https://example.org/",
+                    "timezone": "Europe/Moscow",
+                    "layouts": {
+                      "dashboard": {
+                        "columns": [
+                          {
+                            "field": "clicks",
+                            "width": 81
+                          },
+                          {
+                            "field": "revenue",
+                            "width": -1
+                          },
+                          {
+                            "field": "roi",
+                            "width": -1
+                          }
+                        ],
+                        "filters": null
+                      },
+                      "trafficback": {
+                        "columns": [
+                          {
+                            "field": "time",
+                            "width": -1
+                          },
+                          {
+                            "field": "ip",
+                            "width": -1
+                          },
+                          {
+                            "field": "country",
+                            "width": -1
+                          }
+                        ],
+                        "filters": null
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2047,6 +3362,19 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "trafficBackUrl": "https://example.org/",
+                "timezone": "Europe/Moscow",
+                "layouts": {
+                  "dashboard": {
+                    "columns": [
+                      "clicks",
+                      "revenue",
+                      "roi"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -2077,6 +3405,38 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "settings": {
+                      "adminPassword": "",
+                      "adminDomain": "",
+                      "adminIp": "",
+                      "adminPath": "admin",
+                      "dbConnection": "clicks.db",
+                      "backupDir": "backups",
+                      "useUTP": false,
+                      "debug": false,
+                      "timezone": "Europe/Moscow",
+                      "conversionAttribution": "click_time",
+                      "logRetentionDays": 14,
+                      "cachingDir": "caching",
+                      "plugins": {
+                        "currency": {
+                          "items": {}
+                        },
+                        "vpn": {
+                          "mode": "any",
+                          "items": {}
+                        }
+                      }
+                    },
+                    "revision": 7,
+                    "plugins": {
+                      "currency": {},
+                      "vpn": {}
                     }
                   }
                 }
@@ -2128,6 +3488,34 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "settings": {
+                      "adminPassword": "",
+                      "adminDomain": "",
+                      "adminIp": "",
+                      "adminPath": "admin",
+                      "dbConnection": "clicks.db",
+                      "backupDir": "backups",
+                      "useUTP": false,
+                      "debug": false,
+                      "timezone": "Europe/Moscow",
+                      "conversionAttribution": "click_time",
+                      "logRetentionDays": 14,
+                      "cachingDir": "caching",
+                      "plugins": {
+                        "currency": {
+                          "items": {}
+                        },
+                        "vpn": {
+                          "mode": "any",
+                          "items": {}
+                        }
+                      }
+                    },
+                    "revision": 8
+                  }
                 }
               }
             }
@@ -2174,6 +3562,13 @@
                     "description": "Revision returned by the last GET; a stale value is rejected with 409."
                   }
                 }
+              },
+              "example": {
+                "revision": 7,
+                "settings": {
+                  "debug": false,
+                  "logRetentionDays": 14
+                }
               }
             }
           }
@@ -2209,6 +3604,12 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    "promo1",
+                    "promo2"
+                  ]
                 }
               }
             }
@@ -2244,7 +3645,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           }
         ],
         "description": "Required scope: `files:read`."
@@ -2272,6 +3674,13 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "folder": "promo1",
+                    "files": 12,
+                    "bytes": 184320
                   }
                 }
               }
@@ -2312,7 +3721,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           }
         ],
         "requestBody": {
@@ -2337,7 +3747,11 @@
               }
             }
           }
-        }
+        },
+        "x-curl-form": [
+          "folder=promo1",
+          "archive=@promo1.zip"
+        ]
       }
     },
     "/files/{type}/{folder}": {
@@ -2367,6 +3781,34 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "name": "css",
+                      "path": "css",
+                      "type": "directory",
+                      "children": [
+                        {
+                          "name": "site.css",
+                          "path": "css/site.css",
+                          "type": "file",
+                          "size": 2048,
+                          "modifiedAt": 1796233207
+                        }
+                      ]
+                    },
+                    {
+                      "name": "index.html",
+                      "path": "index.html",
+                      "type": "file",
+                      "size": 5120,
+                      "modifiedAt": 1796233207
+                    }
+                  ],
+                  "meta": {
+                    "truncated": false
                   }
                 }
               }
@@ -2403,7 +3845,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           },
           {
             "name": "folder",
@@ -2412,7 +3855,9 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
-            }
+            },
+            "example": "promo1",
+            "description": "Folder name."
           }
         ],
         "description": "Required scope: `files:read`."
@@ -2458,7 +3903,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           },
           {
             "name": "folder",
@@ -2467,7 +3913,9 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
-            }
+            },
+            "example": "promo1",
+            "description": "Folder name."
           }
         ],
         "description": "Required scope: `files:write`."
@@ -2498,87 +3946,14 @@
                       "type": "object"
                     }
                   }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationFailed"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        },
-        "parameters": [
-          {
-            "name": "type",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "landings",
-                "whites"
-              ]
-            },
-            "description": "File area: offer landings or safe pages."
-          },
-          {
-            "name": "folder",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
-            }
-          },
-          {
-            "name": "path",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "File path relative to the folder, forward slashes, no '..' and no dot-files."
-          }
-        ],
-        "description": "Required scope: `files:read`."
-      },
-      "put": {
-        "summary": "Create or replace a file",
-        "tags": [
-          "files"
-        ],
-        "x-required-scope": "files:write",
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {
-                      "type": "object"
-                    },
-                    "meta": {
-                      "type": "object"
-                    }
+                },
+                "example": {
+                  "data": {
+                    "path": "index.html",
+                    "size": 27,
+                    "modifiedAt": 1796233207,
+                    "encoding": "utf-8",
+                    "content": "<h1>Hello, {clickid}</h1>\n"
                   }
                 }
               }
@@ -2615,7 +3990,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           },
           {
             "name": "folder",
@@ -2624,7 +4000,9 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
-            }
+            },
+            "example": "promo1",
+            "description": "Folder name."
           },
           {
             "name": "path",
@@ -2633,7 +4011,127 @@
             "schema": {
               "type": "string"
             },
-            "description": "File path relative to the folder, forward slashes, no '..' and no dot-files."
+            "description": "File path relative to the folder, forward slashes, no '..' and no dot-files.",
+            "example": "index.html"
+          }
+        ],
+        "description": "Required scope: `files:read`."
+      },
+      "put": {
+        "summary": "Create or replace a file",
+        "tags": [
+          "files"
+        ],
+        "x-required-scope": "files:write",
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "path": "js/app.js",
+                    "size": 21
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "path": "js/app.js",
+                    "size": 21
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "landings",
+                "whites"
+              ]
+            },
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
+          },
+          {
+            "name": "folder",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
+            },
+            "example": "promo1",
+            "description": "Folder name."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "File path relative to the folder, forward slashes, no '..' and no dot-files.",
+            "example": "js/app.js"
           }
         ],
         "requestBody": {
@@ -2658,11 +4156,15 @@
                     "default": "utf-8"
                   }
                 }
+              },
+              "example": {
+                "content": "console.log('hello');",
+                "encoding": "utf-8"
               }
             }
           }
         },
-        "description": "Required scope: `files:write`."
+        "description": "Required scope: `files:write`. Answers `201` when the file is created and `200` when an existing file is replaced.\n\nRequired scope: `files:write`."
       },
       "delete": {
         "summary": "Delete a file or directory",
@@ -2705,7 +4207,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           },
           {
             "name": "folder",
@@ -2714,7 +4217,9 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
-            }
+            },
+            "example": "promo1",
+            "description": "Folder name."
           },
           {
             "name": "path",
@@ -2723,7 +4228,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "File path relative to the folder, forward slashes, no '..' and no dot-files."
+            "description": "File path relative to the folder, forward slashes, no '..' and no dot-files.",
+            "example": "js/app.js"
           }
         ],
         "description": "Required scope: `files:write`."
@@ -2753,6 +4259,12 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "from": "js/app.js",
+                    "to": "js/main.js"
                   }
                 }
               }
@@ -2792,7 +4304,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           },
           {
             "name": "folder",
@@ -2801,7 +4314,9 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
-            }
+            },
+            "example": "promo1",
+            "description": "Folder name."
           }
         ],
         "requestBody": {
@@ -2822,6 +4337,10 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "from": "js/app.js",
+                "to": "js/main.js"
               }
             }
           }
@@ -2854,6 +4373,11 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "path": "img/icons"
+                  }
                 }
               }
             }
@@ -2892,7 +4416,8 @@
                 "whites"
               ]
             },
-            "description": "File area: offer landings or safe pages."
+            "description": "File area: offer landings or safe pages.",
+            "example": "landings"
           },
           {
             "name": "folder",
@@ -2901,7 +4426,9 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$"
-            }
+            },
+            "example": "promo1",
+            "description": "Folder name."
           }
         ],
         "requestBody": {
@@ -2918,6 +4445,9 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "path": "img/icons"
               }
             }
           }
@@ -2950,6 +4480,38 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "version": {
+                      "tracker": "02.12.26",
+                      "managementApi": "1.0.0",
+                      "geoBases": "02.12.26",
+                      "php": "8.4.25",
+                      "sqlite": "3.40.1"
+                    },
+                    "resources": {
+                      "disk": {
+                        "freeBytes": 453775908864,
+                        "totalBytes": 1853945503744,
+                        "freePercent": 24.5,
+                        "level": "normal"
+                      },
+                      "database": {
+                        "bytes": 3919872,
+                        "available": true
+                      },
+                      "cache": {
+                        "bytes": 2141529,
+                        "available": true
+                      },
+                      "logs": {
+                        "bytes": 10659,
+                        "available": true
+                      },
+                      "generatedAt": 1796233238
+                    }
+                  }
                 }
               }
             }
@@ -2979,7 +4541,8 @@
             "in": "query",
             "schema": {
               "type": "boolean"
-            }
+            },
+            "description": "Recalculate instead of using the 60-second cache."
           }
         ],
         "description": "Required scope: `system:read`."
@@ -3013,6 +4576,37 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "timestamp": "2026-12-02T20:53:36+03:00",
+                      "level": "warning",
+                      "source": "postback.incoming",
+                      "message": "Incoming postback rejected",
+                      "context": {
+                        "code": "missing_clickid"
+                      }
+                    }
+                  ],
+                  "meta": {
+                    "from": "2026-12-01",
+                    "to": "2026-12-02",
+                    "view": "server",
+                    "nextCursor": null,
+                    "countsByLevel": {
+                      "trace": 0,
+                      "info": 14,
+                      "warning": 1,
+                      "error": 0
+                    },
+                    "availableSources": [
+                      "auth",
+                      "database",
+                      "postback.incoming"
+                    ],
+                    "malformedLines": 0
+                  }
                 }
               }
             }
@@ -3044,7 +4638,8 @@
               "type": "string",
               "format": "date"
             },
-            "description": "YYYY-MM-DD. Default: today. Range: up to 31 days."
+            "description": "YYYY-MM-DD. Default: today. Range: up to 31 days.",
+            "example": "2026-12-01"
           },
           {
             "name": "to",
@@ -3052,7 +4647,9 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
+            },
+            "example": "2026-12-02",
+            "description": "Last day, YYYY-MM-DD. Default: same as from."
           },
           {
             "name": "view",
@@ -3064,7 +4661,8 @@
                 "postbacks"
               ],
               "default": "server"
-            }
+            },
+            "description": "Which log to read."
           },
           {
             "name": "levels",
@@ -3072,28 +4670,32 @@
             "schema": {
               "type": "string"
             },
-            "description": "Comma-separated: trace, info, warning, error."
+            "description": "Comma-separated: trace, info, warning, error.",
+            "example": "warning,error"
           },
           {
             "name": "sources",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Comma-separated log sources to include."
           },
           {
             "name": "search",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Text to look for."
           },
           {
             "name": "cursor",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "meta.nextCursor of the previous page."
           },
           {
             "name": "limit",
@@ -3102,7 +4704,9 @@
               "type": "integer",
               "maximum": 500,
               "default": 100
-            }
+            },
+            "example": 2,
+            "description": "Maximum number of entries to return."
           }
         ],
         "description": "Required scope: `system:read`."
@@ -3136,6 +4740,35 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 71,
+                      "time": 1796233238,
+                      "request_id": "99704e546f3b3e1f",
+                      "token_id": "1d895e95f68b",
+                      "ip": "203.0.113.7",
+                      "method": "PATCH",
+                      "path": "/campaigns/5",
+                      "status": 200,
+                      "detail": null
+                    },
+                    {
+                      "id": 70,
+                      "time": 1796233221,
+                      "request_id": "c5c33200c180641a",
+                      "token_id": null,
+                      "ip": "198.51.100.1",
+                      "method": "GET",
+                      "path": "/ping",
+                      "status": 401,
+                      "detail": "token rejected: invalid"
+                    }
+                  ],
+                  "meta": {
+                    "nextBefore": 70
+                  }
                 }
               }
             }
@@ -3167,7 +4800,9 @@
               "type": "integer",
               "maximum": 500,
               "default": 100
-            }
+            },
+            "example": 2,
+            "description": "Maximum number of entries to return."
           },
           {
             "name": "before",
@@ -3182,7 +4817,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Only entries made with this token."
           }
         ],
         "description": "Required scope: `system:read`."
@@ -3212,6 +4848,16 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "domain": "shop.example.com",
+                    "wildcard": false,
+                    "resolves": true,
+                    "cloudflare": true,
+                    "ip": "104.21.0.10",
+                    "serverIp": "203.0.113.20"
                   }
                 }
               }
@@ -3243,7 +4889,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "shop.example.com",
+            "description": "Host name to check."
           }
         ],
         "description": "Required scope: `system:read`."
@@ -3279,6 +4927,30 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "greentds_2026-12-02_21-15-32_9c04d7.bak",
+                      "createdAt": "2026-12-02T21:15:32+03:00",
+                      "timestamp": 1796235332,
+                      "type": "manual",
+                      "mode": "quick",
+                      "includesDatabase": false,
+                      "version": "02.12.26",
+                      "size": 14392350,
+                      "valid": true,
+                      "error": ""
+                    }
+                  ],
+                  "meta": {
+                    "limits": {
+                      "full": 5,
+                      "quick": 5
+                    },
+                    "databaseBytes": 3919872,
+                    "operation": null
                   }
                 }
               }
@@ -3329,6 +5001,20 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "id": "greentds_2026-12-02_21-15-32_9c04d7.bak",
+                    "createdAt": "2026-12-02T21:15:32+03:00",
+                    "timestamp": 1796235332,
+                    "type": "manual",
+                    "mode": "quick",
+                    "includesDatabase": false,
+                    "version": "02.12.26",
+                    "size": 14392350,
+                    "valid": true,
+                    "error": ""
+                  }
                 }
               }
             }
@@ -3373,6 +5059,9 @@
                     "pattern": "^[A-Za-z0-9-]{16,64}$"
                   }
                 }
+              },
+              "example": {
+                "mode": "quick"
               }
             }
           }
@@ -3404,6 +5093,20 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "id": "backup-2026-12-02-0001",
+                    "action": "create",
+                    "mode": "full",
+                    "status": "running",
+                    "stage": "database",
+                    "message": "Copying the database",
+                    "backupId": null,
+                    "error": "",
+                    "startedAt": 1796236645,
+                    "updatedAt": 1796236653
+                  }
                 }
               }
             }
@@ -3434,7 +5137,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "backup-2026-12-02-0001",
+            "description": "Operation id you passed when starting the backup or restore."
           }
         ],
         "description": "Required scope: `system:read`."
@@ -3477,7 +5182,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "greentds_2026-12-02_21-15-32_9c04d7.bak",
+            "description": "Backup id from the backups list."
           }
         ],
         "description": "Required scope: `system:write`."
@@ -3506,6 +5213,23 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "restored": "greentds_2026-12-02_21-15-32_9c04d7.bak",
+                    "safetyBackup": {
+                      "id": "greentds_2026-12-02_21-41-03_ba5e9e.bak",
+                      "createdAt": "2026-12-02T21:15:32+03:00",
+                      "timestamp": 1796235332,
+                      "type": "pre_restore",
+                      "mode": "quick",
+                      "includesDatabase": false,
+                      "version": "02.12.26",
+                      "size": 14392350,
+                      "valid": true,
+                      "error": ""
                     }
                   }
                 }
@@ -3539,7 +5263,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "greentds_2026-12-02_21-15-32_9c04d7.bak",
+            "description": "Backup id from the backups list."
           }
         ],
         "requestBody": {
@@ -3562,6 +5288,9 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "confirmation": "RESTORE"
               }
             }
           }
@@ -3593,6 +5322,53 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "database": {
+                      "bytes": 3919872,
+                      "mainBytes": 3887104,
+                      "walBytes": 0,
+                      "shmBytes": 32768,
+                      "pageSize": 4096,
+                      "pageCount": 949,
+                      "freelistCount": 0,
+                      "reclaimableBytes": 0,
+                      "freeDiskBytes": 453761269760
+                    },
+                    "campaigns": [
+                      {
+                        "id": 5,
+                        "name": "Summer sale",
+                        "clicksTotal": 12400,
+                        "clicksRange": 9700,
+                        "blockedTotal": 1500,
+                        "blockedRange": 1200,
+                        "recordsTotal": 13900,
+                        "recordsRange": 10900,
+                        "oldest": 1767225600,
+                        "newest": 1796169068
+                      }
+                    ],
+                    "trafficback": {
+                      "recordsTotal": 11225,
+                      "recordsRange": 4300,
+                      "oldest": 1767225600,
+                      "newest": 1796231755
+                    },
+                    "recent": {
+                      "clicks": 3,
+                      "trafficback": 1,
+                      "total": 4,
+                      "since": 1796231455
+                    },
+                    "activeJob": null
+                  },
+                  "meta": {
+                    "from": 1767214800,
+                    "to": 1782853199,
+                    "timezone": "Europe/Moscow"
+                  }
                 }
               }
             }
@@ -3623,7 +5399,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today."
+            "description": "Period start: YYYY-MM-DD, ISO 8601 date-time or Unix timestamp. Default: today.",
+            "example": "2026-01-01"
           },
           {
             "name": "to",
@@ -3631,7 +5408,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "Period end (inclusive), same formats. Default: today."
+            "description": "Period end (inclusive), same formats. Default: today.",
+            "example": "2026-06-30"
           },
           {
             "name": "timezone",
@@ -3670,6 +5448,29 @@
                     "meta": {
                       "type": "object"
                     }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "preview": {
+                      "campaigns": [
+                        {
+                          "id": 5,
+                          "name": "Summer sale"
+                        }
+                      ],
+                      "includeTrafficback": false,
+                      "start": 1767214800,
+                      "end": 1782853199,
+                      "counts": {
+                        "clicks": 9700,
+                        "blocked": 1200,
+                        "trafficback": 0,
+                        "total": 10900
+                      }
+                    },
+                    "previewToken": "5d0c…48 hex characters…9f1e",
+                    "expiresIn": 600
                   }
                 }
               }
@@ -3725,6 +5526,14 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "campaignIds": [
+                  5
+                ],
+                "includeTrafficback": false,
+                "from": "2026-01-01",
+                "to": "2026-06-30"
               }
             }
           }
@@ -3754,6 +5563,32 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "0628b82895c3cdd93908cdfcac7195bc",
+                    "kind": "cleanup",
+                    "status": "deleting",
+                    "stage": "clicks",
+                    "campaignIds": [
+                      5
+                    ],
+                    "includeTrafficback": false,
+                    "start": 1767214800,
+                    "end": 1782853199,
+                    "initial": {
+                      "clicks": 9700,
+                      "blocked": 1200,
+                      "trafficback": 0,
+                      "total": 10900
+                    },
+                    "deleted": {
+                      "clicks": 0,
+                      "blocked": 0,
+                      "trafficback": 0,
+                      "total": 0
                     }
                   }
                 }
@@ -3824,6 +5659,16 @@
                     ]
                   }
                 }
+              },
+              "example": {
+                "campaignIds": [
+                  5
+                ],
+                "includeTrafficback": false,
+                "from": "2026-01-01",
+                "to": "2026-06-30",
+                "previewToken": "5d0c…48 hex characters…9f1e",
+                "confirmation": "DELETE"
               }
             }
           }
@@ -3860,6 +5705,32 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "0628b82895c3cdd93908cdfcac7195bc",
+                    "kind": "cleanup",
+                    "status": "deleting",
+                    "stage": "clicks",
+                    "campaignIds": [
+                      5
+                    ],
+                    "includeTrafficback": false,
+                    "start": 1767214800,
+                    "end": 1782853199,
+                    "initial": {
+                      "clicks": 9700,
+                      "blocked": 1200,
+                      "trafficback": 0,
+                      "total": 10900
+                    },
+                    "deleted": {
+                      "clicks": 1000,
+                      "blocked": 0,
+                      "trafficback": 0,
+                      "total": 1000
                     }
                   }
                 }
@@ -3913,6 +5784,32 @@
                       "type": "object"
                     }
                   }
+                },
+                "example": {
+                  "data": {
+                    "id": "0628b82895c3cdd93908cdfcac7195bc",
+                    "kind": "cleanup",
+                    "status": "deleting",
+                    "stage": "clicks",
+                    "campaignIds": [
+                      5
+                    ],
+                    "includeTrafficback": false,
+                    "start": 1767214800,
+                    "end": 1782853199,
+                    "initial": {
+                      "clicks": 9700,
+                      "blocked": 1200,
+                      "trafficback": 0,
+                      "total": 10900
+                    },
+                    "deleted": {
+                      "clicks": 1000,
+                      "blocked": 0,
+                      "trafficback": 0,
+                      "total": 1000
+                    }
+                  }
                 }
               }
             }
@@ -3946,7 +5843,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "0628b82895c3cdd93908cdfcac7195bc",
+            "description": "Job id returned when the cleanup was started."
           }
         ],
         "description": "Required scope: `system:write`."
@@ -3975,6 +5874,32 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "0628b82895c3cdd93908cdfcac7195bc",
+                    "kind": "cleanup",
+                    "status": "cancelled",
+                    "stage": "clicks",
+                    "campaignIds": [
+                      5
+                    ],
+                    "includeTrafficback": false,
+                    "start": 1767214800,
+                    "end": 1782853199,
+                    "initial": {
+                      "clicks": 9700,
+                      "blocked": 1200,
+                      "trafficback": 0,
+                      "total": 10900
+                    },
+                    "deleted": {
+                      "clicks": 1000,
+                      "blocked": 0,
+                      "trafficback": 0,
+                      "total": 1000
                     }
                   }
                 }
@@ -4007,7 +5932,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "0628b82895c3cdd93908cdfcac7195bc",
+            "description": "Job id returned when the cleanup was started."
           }
         ],
         "description": "Required scope: `system:write`."
@@ -4036,6 +5963,32 @@
                     },
                     "meta": {
                       "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "0628b82895c3cdd93908cdfcac7195bc",
+                    "kind": "cleanup",
+                    "status": "completed",
+                    "stage": "compact",
+                    "campaignIds": [
+                      5
+                    ],
+                    "includeTrafficback": false,
+                    "start": 1767214800,
+                    "end": 1782853199,
+                    "initial": {
+                      "clicks": 9700,
+                      "blocked": 1200,
+                      "trafficback": 0,
+                      "total": 10900
+                    },
+                    "deleted": {
+                      "clicks": 9700,
+                      "blocked": 1200,
+                      "trafficback": 0,
+                      "total": 10900
                     }
                   }
                 }
@@ -4076,6 +6029,9 @@
                     "description": "Cleanup job to finish. Omit to run a standalone compaction."
                   }
                 }
+              },
+              "example": {
+                "jobId": "0628b82895c3cdd93908cdfcac7195bc"
               }
             }
           }

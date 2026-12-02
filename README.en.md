@@ -87,7 +87,7 @@ There is no built-in updater: an installation is updated from this repository. I
 - `code/js/index.php` — JS Connect
 - `code/api/phpconnect.php` — PHP Connect API
 - `code/api/postback.php` — incoming postbacks
-- `code/api/v1/` — Management API: token-based remote control of the tracker ([documentation](docs/en/management-api.md))
+- `code/api/v1/` — Management API: token-based remote control of the tracker ([documentation](docs/en/management-api.md), [endpoint reference](docs/en/api-reference.md))
 - `code/send.php` — lead form submission relay
 - `code/next.php` — funnel step transitions
 - `code/admin/` — admin panel

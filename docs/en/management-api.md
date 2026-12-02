@@ -4,7 +4,7 @@ The Management API is a separate module (`code/api/v1/`) for controlling the tra
 
 The module does not duplicate tracker logic: campaign settings go through the same normalisers and validators as the admin panel editor, and reports are built by the same code as the statistics page.
 
-The machine-readable description of every call is [`code/api/v1/openapi.json`](../../code/api/v1/openapi.json) (OpenAPI 3.1; the API also serves it at `GET /api/v1/openapi.json`).
+The full list of calls with request and response examples is in the [endpoint reference](api-reference.md); the same reference with your installation's address opens from the **API** link in the admin panel. The machine-readable description of every call is [`code/api/v1/openapi.json`](../../code/api/v1/openapi.json) (OpenAPI 3.1; the API also serves it at `GET /api/v1/openapi.json`).
 
 ## Contents
 

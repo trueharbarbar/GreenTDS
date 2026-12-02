@@ -89,7 +89,7 @@ docker compose logs php        # здесь показан сгенериров�
 - `code/js/index.php` — JS Connect
 - `code/api/phpconnect.php` — PHP Connect API
 - `code/api/postback.php` — входящие постбэки
-- `code/api/v1/` — Management API: удалённое управление трекером по токенам ([документация](docs/ru/management-api.md))
+- `code/api/v1/` — Management API: удалённое управление трекером по токенам ([документация](docs/ru/management-api.md), [справочник вызовов](docs/ru/api-reference.md))
 - `code/send.php` — отправка лид-форм
 - `code/next.php` — переходы по шагам воронки
 - `code/admin/` — админ-панель

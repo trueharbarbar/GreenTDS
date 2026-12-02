@@ -7,6 +7,7 @@
 - `admin/statistics.php` — statistics tables
 - `admin/clicks.php` — click logs
 - `admin/database.php` — statistics cleanup and SQLite maintenance
+- `admin/apidocs.php` — Management API reference
 
 ## Main Capabilities
 
@@ -41,3 +42,11 @@ After deletion, GreenTDS automatically checkpoints and runs `VACUUM`, then repor
 The **Add Existing** action opens a searchable checkbox list, so several safe-page or landing folders can be added at once. Selections persist while filtering. In long lists only the folder area scrolls, while search and the **Cancel** / **Add selected** buttons remain available.
 
 Selected folder names are displayed as fixed identifiers and do not receive mouse or Tab focus. Redirect, CURL, and HTTP-code fields remain editable.
+
+## API Page
+
+The **API** link in the header opens the [Management API](management-api.md) reference for this installation: every call by section, each with its parameters, a ready-to-run request using the tracker's real address and a sample response. The top of the page shows whether the API is enabled and lists the issued tokens: name, scopes, allowed addresses, expiry and last use (the tokens themselves are never shown).
+
+The **Markdown** and **OpenAPI** buttons download the same reference as a single file — convenient to hand to a developer or a language model — and the specification for Postman and client generators.
+
+![API page](../assets/screenshots/admin-api-page.png)

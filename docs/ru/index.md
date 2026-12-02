@@ -24,6 +24,7 @@
 - [Click views](clicks-and-views.md)
 - [API и endpoints](api-and-endpoints.md)
 - [Management API](management-api.md)
+- [Management API — справочник вызовов](api-reference.md)
 - [Тестирование и диагностика](testing-and-diagnostics.md)
 - [Troubleshooting и FAQ](troubleshooting-and-faq.md)
 

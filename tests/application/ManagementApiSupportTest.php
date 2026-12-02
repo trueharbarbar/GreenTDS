@@ -139,6 +139,78 @@ class ManagementApiSupportTest extends TestCase
         $this->assertSame([], array_values(array_diff($documented, $routes)));
     }
 
+    public function testEveryCallIsDocumentedWithARunnableExampleAndASampleResponse(): void
+    {
+        $specification = json_decode((string)file_get_contents(__DIR__ . '/../../code/api/v1/openapi.json'), true, 64, JSON_THROW_ON_ERROR);
+        $reference = \GreenTds\ManagementApi\Docs\Reference::build($specification, 'https://tracker.example.com/api/v1');
+
+        $operations = array_merge(...array_values($reference));
+        $this->assertCount(54, $operations);
+        foreach ($operations as $operation) {
+            $call = $operation['method'] . ' ' . $operation['path'];
+            $this->assertNotSame('', $operation['summary'], $call);
+            $this->assertStringContainsString('"https://tracker.example.com/api/v1/', $operation['curl'], $call);
+            $this->assertStringContainsString('Authorization: Bearer $TOKEN', $operation['curl'], $call);
+            $this->assertStringNotContainsString('{', explode('"', $operation['curl'])[1], "{$call}: every path placeholder needs an example");
+            $this->assertSame($operation['responseStatus'] === 204, $operation['response'] === null, "{$call}: sample response");
+            if (in_array($operation['method'], ['PUT', 'PATCH'], true)) {
+                $this->assertNotNull($operation['request'], "{$call}: sample request body");
+            }
+            foreach ($operation['parameters'] as $parameter) {
+                $this->assertNotSame('', $parameter['description'], "{$call}: parameter {$parameter['name']} needs a description");
+            }
+        }
+    }
+
+    public function testCurlExamplesSurviveShellQuoting(): void
+    {
+        $specification = ['paths' => ['/files/{type}/{folder}/file' => ['put' => [
+            'tags' => ['files'],
+            'summary' => 'Write',
+            'parameters' => [
+                ['name' => 'type', 'in' => 'path', 'example' => 'landings'],
+                ['name' => 'folder', 'in' => 'path', 'example' => 'my promo'],
+                ['name' => 'path', 'in' => 'query', 'example' => 'js/app.js'],
+            ],
+            'requestBody' => ['content' => ['application/json' => ['example' => ['content' => "console.log('hi');"]]]],
+            'responses' => ['200' => ['content' => ['application/json' => ['example' => ['data' => []]]]]],
+        ]]]];
+
+        $operation = \GreenTds\ManagementApi\Docs\Reference::build($specification)['files'][0];
+
+        $this->assertStringContainsString('curl -X PUT "$BASE/files/landings/my%20promo/file?path=js%2Fapp.js"', $operation['curl']);
+        $this->assertStringContainsString("console.log('\\''hi'\\'');", $operation['curl'], 'single quotes inside the JSON body are escaped for the shell');
+    }
+
+    public function testGeneratedReferenceDocsAreUpToDateAndFullyTranslated(): void
+    {
+        require_once __DIR__ . '/../tools/build_api_reference.php';
+        $specification = json_decode((string)file_get_contents(__DIR__ . '/../../code/api/v1/openapi.json'), true, 64, JSON_THROW_ON_ERROR);
+        $texts = require __DIR__ . '/../tools/api_reference_texts.php';
+
+        $calls = [];
+        $parameterDescriptions = [];
+        foreach ($specification['paths'] as $path => $operations) {
+            foreach ($operations as $method => $operation) {
+                $calls[] = strtoupper($method) . ' ' . $path;
+                foreach ($operation['parameters'] ?? [] as $parameter) {
+                    $parameterDescriptions[(string)($parameter['description'] ?? '')] = true;
+                }
+            }
+        }
+        $this->assertSame([], array_values(array_diff($calls, array_keys($texts['ru']['operations']))), 'calls without a Russian summary');
+        $this->assertSame([], array_values(array_diff(array_keys($texts['ru']['operations']), $calls)), 'Russian texts for calls that no longer exist');
+        $this->assertSame([], array_values(array_diff(array_keys($parameterDescriptions), array_keys($texts['ru']['parameters']))), 'parameter descriptions without a Russian version');
+
+        foreach (build_api_reference_documents() as $language => $markdown) {
+            $this->assertSame(
+                $markdown,
+                (string)@file_get_contents(__DIR__ . "/../../docs/{$language}/api-reference.md"),
+                "docs/{$language}/api-reference.md is out of date: run php tests/tools/build_api_reference.php"
+            );
+        }
+    }
+
     public function testWriteRoutesNeverRequireOnlyAReadScope(): void
     {
         preg_match_all(

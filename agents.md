@@ -133,7 +133,7 @@ code/
 
 - Контроллеры не дублируют логику трекера, а вызывают её: `normalize_*_input`, `mergeSettingsRecursive`, `save_stats_table`, `Db::get_statistics`, `BackupManager`, `DatabaseMaintenance`, `SettingsManager`. Меняя эти функции, прогоняй `tests/application/ManagementApi*Test.php`.
 - `admin/campeditor.php` и `admin/clmnseditor.php` подключаются модулем как библиотеки, поэтому их обработчик запроса обёрнут в `*_handle_request()` и запускается только при прямом обращении. Не возвращай код обработчика на верхний уровень файла: без обёртки API отвечает 503.
-- Новый вызов = строка в `src/Routes.php` с нужным правом + описание в `openapi.json` + раздел в `docs/ru|en/management-api.md`.
+- Новый вызов = строка в `src/Routes.php` с нужным правом + описание в `openapi.json` с примером запроса и образцом ответа (образец сверять с настоящим ответом) + русский текст в `tests/tools/api_reference_texts.php` + `php tests/tools/build_api_reference.php`, который пересобирает `docs/ru|en/api-reference.md`. Страница админки `admin/apidocs.php` строится из той же спецификации автоматически. Тесты проверяют, что ничего из этого не забыто.
 - Токены, лимиты и журнал лежат в `tmp/mgmtapi.db` — вне бэкапов и обновлений.
 
 ## Ключевые модели (campaign.php)

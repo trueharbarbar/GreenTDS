@@ -24,5 +24,6 @@ This is the main product, admin, and runtime documentation for GreenTDS.
 - [Clicks and Views](clicks-and-views.md)
 - [API and Endpoints](api-and-endpoints.md)
 - [Management API](management-api.md)
+- [Management API — endpoint reference](api-reference.md)
 - [Testing and Diagnostics](testing-and-diagnostics.md)
 - [Troubleshooting and FAQ](troubleshooting-and-faq.md)
