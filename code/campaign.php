@@ -877,8 +877,25 @@ class ConversionStatus implements JsonSerializable
 {
     public const BUILT_INS = ['Lead', 'Purchase', 'Reject', 'Trash'];
 
-    public function __construct(public string $name, public array $aliases = [])
-    {
+    public const MAX_REPEAT_NUMBER = 1000;
+    /** How many conversions of this status one click may have. */
+    public const PER_CLICK_MODES = ['once', 'paid_repeats', 'unlimited'];
+    public const DEFAULT_PER_CLICK = 'paid_repeats';
+
+    /**
+     * @param array{of:string,number:int,and_later:bool}|null $repeat
+     *     Repeat rule: the status is assigned automatically to the Nth conversion of
+     *     another (base) status on the same click, e.g. Dep2 = 2nd Dep.
+     */
+    public function __construct(
+        public string $name,
+        public array $aliases = [],
+        public ?array $repeat = null,
+        public string $perClick = self::DEFAULT_PER_CLICK
+    ) {
+        if (!in_array($this->perClick, self::PER_CLICK_MODES, true)) {
+            $this->perClick = self::DEFAULT_PER_CLICK;
+        }
         $this->name = trim($name);
         $this->aliases = array_values(array_unique(array_filter(array_map(
             static fn($alias): string => trim((string)$alias),
@@ -891,9 +908,59 @@ class ConversionStatus implements JsonSerializable
         return in_array($this->name, self::BUILT_INS, true);
     }
 
+    /**
+     * Reads a repeat rule from settings or API input. Empty input means "no rule".
+     *
+     * @return array{of:string,number:int,and_later:bool}|null
+     */
+    public static function parseRepeat(mixed $raw): ?array
+    {
+        if ($raw === null || $raw === '' || $raw === []) {
+            return null;
+        }
+        if (!is_array($raw)) {
+            throw new InvalidArgumentException('Repeat rule must be an object with "of" and "number".');
+        }
+        $of = trim((string)($raw['of'] ?? ''));
+        if ($of === '') {
+            return null;
+        }
+        $number = $raw['number'] ?? null;
+        if (is_string($number) && preg_match('/^\s*\d+\s*$/', $number) === 1) {
+            $number = (int)$number;
+        }
+        if (!is_int($number) || $number < 2 || $number > self::MAX_REPEAT_NUMBER) {
+            throw new InvalidArgumentException(
+                'Repeat number must be an integer from 2 to ' . self::MAX_REPEAT_NUMBER . '.'
+            );
+        }
+        $andLater = $raw['and_later'] ?? false;
+        $andLater = is_bool($andLater) ? $andLater : filter_var($andLater, FILTER_VALIDATE_BOOLEAN);
+        return ['of' => $of, 'number' => $number, 'and_later' => $andLater];
+    }
+
+    public static function parsePerClick(mixed $raw): string
+    {
+        if ($raw === null || $raw === '') {
+            return self::DEFAULT_PER_CLICK;
+        }
+        $mode = is_string($raw) ? strtolower(trim($raw)) : '';
+        if (!in_array($mode, self::PER_CLICK_MODES, true)) {
+            throw new InvalidArgumentException('Conversions per click must be one of: ' . implode(', ', self::PER_CLICK_MODES) . '.');
+        }
+        return $mode;
+    }
+
     public function jsonSerialize(): array
     {
-        return ['name' => $this->name, 'aliases' => $this->aliases];
+        $data = ['name' => $this->name, 'aliases' => $this->aliases];
+        if ($this->repeat !== null) {
+            $data['repeat'] = $this->repeat;
+        }
+        if ($this->perClick !== self::DEFAULT_PER_CLICK) {
+            $data['per_click'] = $this->perClick;
+        }
+        return $data;
     }
 }
 
@@ -929,7 +996,17 @@ class ConversionSettings implements JsonSerializable
                 $aliases = explode(',', $aliases);
             }
             if ($name !== '' && is_array($aliases)) {
-                $settings->statuses[] = new ConversionStatus($name, $aliases);
+                try {
+                    $repeat = ConversionStatus::parseRepeat($rawStatus['repeat'] ?? null);
+                } catch (InvalidArgumentException) {
+                    $repeat = null;
+                }
+                try {
+                    $perClick = ConversionStatus::parsePerClick($rawStatus['per_click'] ?? null);
+                } catch (InvalidArgumentException) {
+                    $perClick = ConversionStatus::DEFAULT_PER_CLICK;
+                }
+                $settings->statuses[] = new ConversionStatus($name, $aliases, $repeat, $perClick);
             }
         }
 
@@ -1003,14 +1080,27 @@ class ConversionSettings implements JsonSerializable
             if (!is_array($aliases)) {
                 throw new InvalidArgumentException("Invalid aliases for {$name}.");
             }
-            $normalized[] = [
+            $row = [
                 'name' => $name,
                 'aliases' => array_values(array_unique(array_filter(array_map(
                     static fn($alias): string => trim((string)$alias),
                     $aliases
                 ), static fn(string $alias): bool => $alias !== ''))),
             ];
+            $repeat = ConversionStatus::parseRepeat($rawStatus['repeat'] ?? null);
+            if ($repeat !== null) {
+                if (in_array($name, ConversionStatus::BUILT_INS, true)) {
+                    throw new InvalidArgumentException("Built-in status {$name} cannot be a repeat of another status.");
+                }
+                $row['repeat'] = $repeat;
+            }
+            $perClick = ConversionStatus::parsePerClick($rawStatus['per_click'] ?? null);
+            if ($perClick !== ConversionStatus::DEFAULT_PER_CLICK) {
+                $row['per_click'] = $perClick;
+            }
+            $normalized[] = $row;
         }
+        self::validateRepeatRules($normalized);
 
         foreach ($builtIns as $builtIn => $present) {
             if (!$present) {
@@ -1031,6 +1121,119 @@ class ConversionSettings implements JsonSerializable
         }
 
         return ['statuses' => $normalized, 'owners' => $owners];
+    }
+
+    /**
+     * Checks repeat rules against the whole catalog and rewrites "of" to the exact
+     * name of the base status.
+     *
+     * @param array<int,array{name:string,aliases:array,repeat?:array}> $statuses
+     */
+    private static function validateRepeatRules(array &$statuses): void
+    {
+        $names = [];
+        foreach ($statuses as $status) {
+            $names[strtolower($status['name'])] = $status['name'];
+        }
+        $derived = [];
+        foreach ($statuses as $status) {
+            if (isset($status['repeat'])) {
+                $derived[strtolower($status['name'])] = true;
+            }
+        }
+        $seen = [];
+        foreach ($statuses as &$status) {
+            if (!isset($status['repeat'])) {
+                continue;
+            }
+            $ofKey = strtolower($status['repeat']['of']);
+            if (!isset($names[$ofKey])) {
+                throw new InvalidArgumentException(
+                    "Status {$status['name']} repeats unknown status {$status['repeat']['of']}."
+                );
+            }
+            if ($ofKey === strtolower($status['name'])) {
+                throw new InvalidArgumentException("Status {$status['name']} cannot repeat itself.");
+            }
+            if (isset($derived[$ofKey])) {
+                throw new InvalidArgumentException(
+                    "Status {$status['name']} must repeat a base status, not the repeat status {$names[$ofKey]}."
+                );
+            }
+            $status['repeat']['of'] = $names[$ofKey];
+            $slot = $ofKey . '#' . $status['repeat']['number'];
+            if (isset($seen[$slot])) {
+                throw new InvalidArgumentException(
+                    "Statuses {$seen[$slot]} and {$status['name']} both claim repeat {$status['repeat']['number']} of {$names[$ofKey]}."
+                );
+            }
+            $seen[$slot] = $status['name'];
+        }
+        unset($status);
+    }
+
+    /**
+     * Repeat plan for an incoming base status: the family of statuses that count as
+     * its occurrences and the rules that rename the Nth one. Null when the status has
+     * no repeat rules (or is itself a repeat status).
+     *
+     * @return array{base:string,family:string[],rules:array<int,array{name:string,number:int,and_later:bool}>}|null
+     */
+    public function repeatPlan(string $status): ?array
+    {
+        $rules = [];
+        foreach ($this->statuses as $candidate) {
+            if ($candidate->repeat !== null && strcasecmp($candidate->repeat['of'], $status) === 0) {
+                $rules[] = [
+                    'name' => $candidate->name,
+                    'number' => (int)$candidate->repeat['number'],
+                    'and_later' => (bool)$candidate->repeat['and_later'],
+                ];
+            }
+        }
+        if ($rules === []) {
+            return null;
+        }
+        foreach ($this->statuses as $candidate) {
+            if (strcasecmp($candidate->name, $status) === 0 && $candidate->repeat !== null) {
+                return null;
+            }
+        }
+        return [
+            'base' => $status,
+            'family' => array_merge([$status], array_column($rules, 'name')),
+            'rules' => $rules,
+        ];
+    }
+
+    /** @return array<string,string> lower-cased status name => conversions-per-click mode */
+    public function perClickModes(): array
+    {
+        $modes = [];
+        foreach ($this->statuses as $status) {
+            $modes[strtolower($status->name)] = $status->perClick;
+        }
+        return $modes;
+    }
+
+    /**
+     * Status for the Nth conversion of a base status: an exact rule wins, otherwise
+     * the highest "and later" rule below N, otherwise the base status itself.
+     *
+     * @param array{base:string,rules:array<int,array{name:string,number:int,and_later:bool}>} $plan
+     */
+    public static function statusForOccurrence(array $plan, int $occurrence): string
+    {
+        $best = null;
+        foreach ($plan['rules'] as $rule) {
+            if ($rule['number'] === $occurrence) {
+                return $rule['name'];
+            }
+            if ($rule['and_later'] && $rule['number'] < $occurrence && ($best === null || $rule['number'] > $best['number'])) {
+                $best = $rule;
+            }
+        }
+        return $best === null ? $plan['base'] : $best['name'];
     }
 
     /** @return string[] */

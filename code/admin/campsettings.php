@@ -1152,6 +1152,8 @@ global $c, $db, $campId;
                 <div class="conversion-status-list-heading" aria-hidden="true">
                     <span>Internal status</span>
                     <span>Incoming aliases</span>
+                    <span class="conversion-status-repeat-heading"><i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="How many conversions of this status one click may have. Once: any repeat is rejected. Paid repeats: a repeat needs a payout and a new transaction ID. Unlimited: every postback is recorded, even without payout; a used transaction ID is still rejected." data-tooltip="How many conversions of this status one click may have. Once: any repeat is rejected. Paid repeats: a repeat needs a payout and a new transaction ID. Unlimited: every postback is recorded, even without payout; a used transaction ID is still rejected."></i> Per click</span>
+                    <span class="conversion-status-repeat-heading"><i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Optional. The Nth conversion of the chosen base status on the same click gets this status instead, for example Dep2 = 2nd Dep. With “and later” it also covers every later conversion that has no own status." data-tooltip="Optional. The Nth conversion of the chosen base status on the same click gets this status instead, for example Dep2 = 2nd Dep. With “and later” it also covers every later conversion that has no own status."></i> Repeat of</span>
                     <span></span>
                 </div>
                 <div id="conversion-status-rows" class="conversion-status-list">
@@ -1166,6 +1168,22 @@ global $c, $db, $campId;
                         </div>
                         <label class="visually-hidden" for="conversion-status-aliases-<?= $statusIndex ?>">Incoming aliases for <?= htmlspecialchars($conversionStatus->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></label>
                         <input id="conversion-status-aliases-<?= $statusIndex ?>" type="text" class="form-control conversion-status-aliases" name="conversions.statuses[<?= $statusIndex ?>][aliases]" value="<?= htmlspecialchars(implode(', ', $conversionStatus->aliases), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                        <select class="form-select conversion-status-per-click" name="conversions.statuses[<?= $statusIndex ?>][per_click]" aria-label="Conversions per click for <?= htmlspecialchars($conversionStatus->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                            <?php foreach (['once' => 'Once', 'paid_repeats' => 'Paid repeats', 'unlimited' => 'Unlimited'] as $perClickValue => $perClickLabel) { ?>
+                            <option value="<?= $perClickValue ?>" <?= $conversionStatus->perClick === $perClickValue ? 'selected' : '' ?>><?= $perClickLabel ?></option>
+                            <?php } ?>
+                        </select>
+                        <?php $statusRepeat = $conversionStatus->repeat; ?>
+                        <div class="conversion-status-repeat" data-status-repeat data-repeat-of="<?= htmlspecialchars((string)($statusRepeat['of'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                            <?php if (!$conversionStatus->isBuiltIn()) { ?>
+                            <select class="form-select conversion-status-repeat-of" name="conversions.statuses[<?= $statusIndex ?>][repeat][of]" aria-label="Repeat of base status for <?= htmlspecialchars($conversionStatus->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                                <option value="">—</option>
+                                <?php if ($statusRepeat !== null) { ?><option value="<?= htmlspecialchars($statusRepeat['of'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" selected><?= htmlspecialchars($statusRepeat['of']) ?></option><?php } ?>
+                            </select>
+                            <input type="number" class="form-control conversion-status-repeat-number" name="conversions.statuses[<?= $statusIndex ?>][repeat][number]" min="2" max="<?= ConversionStatus::MAX_REPEAT_NUMBER ?>" step="1" value="<?= (int)($statusRepeat['number'] ?? 2) ?>" aria-label="Which conversion of the base status" title="Which conversion of the base status (2 = second)">
+                            <label class="conversion-status-repeat-later" title="Also use this status for every later conversion that has no own status"><input type="checkbox" class="form-check-input" name="conversions.statuses[<?= $statusIndex ?>][repeat][and_later]" value="true" <?= !empty($statusRepeat['and_later']) ? 'checked' : '' ?>> and later</label>
+                            <?php } ?>
+                        </div>
                         <div class="conversion-status-action">
                             <?php if (!$conversionStatus->isBuiltIn()) { ?>
                             <button type="button" class="btn btn-sm remove-conversion-status" title="Delete <?= htmlspecialchars($conversionStatus->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="Delete <?= htmlspecialchars($conversionStatus->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><i class="bi bi-trash"></i></button>

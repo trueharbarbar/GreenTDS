@@ -14,6 +14,41 @@ function reindexConversionStatuses() {
         const aliases = row.querySelector('input[name*="[aliases]"]');
         if (name) name.name = `conversions.statuses[${index}][name]`;
         if (aliases) aliases.name = `conversions.statuses[${index}][aliases]`;
+        const repeatOf = row.querySelector('.conversion-status-repeat-of');
+        const repeatNumber = row.querySelector('.conversion-status-repeat-number');
+        const repeatLater = row.querySelector('.conversion-status-repeat-later input');
+        const perClick = row.querySelector('.conversion-status-per-click');
+        if (perClick) perClick.name = `conversions.statuses[${index}][per_click]`;
+        if (repeatOf) repeatOf.name = `conversions.statuses[${index}][repeat][of]`;
+        if (repeatNumber) repeatNumber.name = `conversions.statuses[${index}][repeat][number]`;
+        if (repeatLater) repeatLater.name = `conversions.statuses[${index}][repeat][and_later]`;
+    });
+}
+
+// Repeat statuses (Dep2 = 2nd Dep): a row may repeat any status that is not itself
+// a repeat status. Options follow the names typed in the catalog.
+function refreshConversionRepeatControls() {
+    const rows = conversionStatusRows();
+    const repeatNames = new Set(rows
+        .filter((row) => row.querySelector('.conversion-status-repeat-of')?.value)
+        .map((row) => (row.querySelector('.conversion-status-name-input')?.value.trim() || '').toLowerCase()));
+    const baseNames = conversionStatusNames().filter((name) => !repeatNames.has(name.toLowerCase()));
+    rows.forEach((row) => {
+        const select = row.querySelector('.conversion-status-repeat-of');
+        if (!select) return;
+        const own = (row.querySelector('.conversion-status-name-input')?.value.trim() || '').toLowerCase();
+        const current = select.value;
+        const options = baseNames.filter((name) => name.toLowerCase() !== own);
+        if (current && !options.some((name) => name.toLowerCase() === current.toLowerCase())) options.push(current);
+        select.innerHTML = '<option value="">—</option>' + options
+            .map((name) => `<option value="${escapeConversionHtml(name)}">${escapeConversionHtml(name)}</option>`)
+            .join('');
+        select.value = options.find((name) => name.toLowerCase() === current.toLowerCase()) || '';
+        const enabled = select.value !== '';
+        row.querySelectorAll('.conversion-status-repeat-number, .conversion-status-repeat-later input').forEach((input) => {
+            input.disabled = !enabled;
+        });
+        row.classList.toggle('conversion-status-row-repeat', enabled);
     });
 }
 
@@ -44,8 +79,19 @@ function addConversionStatusRow() {
         </div>
         <label class="visually-hidden" for="conversion-status-aliases-${index}">Incoming aliases</label>
         <input id="conversion-status-aliases-${index}" type="text" class="form-control conversion-status-aliases" name="conversions.statuses[${index}][aliases]" placeholder="alias, another_alias">
+        <select class="form-select conversion-status-per-click" name="conversions.statuses[${index}][per_click]" aria-label="Conversions per click">
+            <option value="once">Once</option>
+            <option value="paid_repeats" selected>Paid repeats</option>
+            <option value="unlimited">Unlimited</option>
+        </select>
+        <div class="conversion-status-repeat" data-status-repeat>
+            <select class="form-select conversion-status-repeat-of" name="conversions.statuses[${index}][repeat][of]" aria-label="Repeat of base status"><option value="">—</option></select>
+            <input type="number" class="form-control conversion-status-repeat-number" name="conversions.statuses[${index}][repeat][number]" min="2" max="1000" step="1" value="2" aria-label="Which conversion of the base status" title="Which conversion of the base status (2 = second)" disabled>
+            <label class="conversion-status-repeat-later" title="Also use this status for every later conversion that has no own status"><input type="checkbox" class="form-check-input" name="conversions.statuses[${index}][repeat][and_later]" value="true" disabled> and later</label>
+        </div>
         <div class="conversion-status-action"><button type="button" class="btn btn-sm remove-conversion-status" title="Delete custom status" aria-label="Delete custom status"><i class="bi bi-trash" aria-hidden="true"></i></button></div>`;
     document.getElementById('conversion-status-rows')?.appendChild(row);
+    refreshConversionRepeatControls();
     row.querySelector('.conversion-status-name-input')?.focus();
 }
 
@@ -69,6 +115,7 @@ async function removeConversionStatus(row) {
     row.remove();
     reindexConversionStatuses();
     refreshConversionStatusSelects();
+    refreshConversionRepeatControls();
     if (typeof refreshFlowFilterBuilders === 'function') refreshFlowFilterBuilders();
 }
 
@@ -78,7 +125,13 @@ document.getElementById('conversion-status-rows')?.addEventListener('click', (ev
     if (button) removeConversionStatus(button.closest('[data-status-row]'));
 });
 document.getElementById('conversion-status-rows')?.addEventListener('input', (event) => {
-    if (event.target.matches('.conversion-status-name-input')) refreshConversionStatusSelects();
+    if (event.target.matches('.conversion-status-name-input')) {
+        refreshConversionStatusSelects();
+        refreshConversionRepeatControls();
+    }
+});
+document.getElementById('conversion-status-rows')?.addEventListener('change', (event) => {
+    if (event.target.matches('.conversion-status-repeat-of')) refreshConversionRepeatControls();
 });
 
 const tidDedupToggle = document.getElementById('conversion-tid-dedup-toggle');
@@ -136,3 +189,4 @@ document.getElementById('copy-conversion-snippet')?.addEventListener('click', as
 });
 
 refreshConversionStatusSelects();
+refreshConversionRepeatControls();

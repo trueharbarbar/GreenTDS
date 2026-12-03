@@ -1119,6 +1119,460 @@
         }
       }
     },
+    "/campaigns/{id}/conversion-statuses": {
+      "get": {
+        "summary": "Conversion status catalog of a campaign",
+        "tags": [
+          "campaigns"
+        ],
+        "x-required-scope": "campaigns:read",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConversionStatus"
+                      }
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "name": "Lead",
+                      "aliases": [
+                        "lead",
+                        "pending",
+                        "hold"
+                      ],
+                      "builtIn": true,
+                      "repeat": null,
+                      "per_click": "paid_repeats"
+                    },
+                    {
+                      "name": "Dep",
+                      "aliases": [
+                        "dep",
+                        "deposit"
+                      ],
+                      "builtIn": false,
+                      "repeat": null,
+                      "per_click": "paid_repeats"
+                    },
+                    {
+                      "name": "Dep2",
+                      "aliases": [
+                        "redep"
+                      ],
+                      "builtIn": false,
+                      "repeat": {
+                        "of": "Dep",
+                        "number": 2,
+                        "and_later": false
+                      },
+                      "per_click": "paid_repeats"
+                    },
+                    {
+                      "name": "Dep3Plus",
+                      "aliases": [],
+                      "builtIn": false,
+                      "repeat": {
+                        "of": "Dep",
+                        "number": 3,
+                        "and_later": true
+                      },
+                      "per_click": "paid_repeats"
+                    },
+                    {
+                      "name": "DepAttempt",
+                      "aliases": [
+                        "dep_attempt"
+                      ],
+                      "builtIn": false,
+                      "repeat": null,
+                      "per_click": "unlimited"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Campaign id.",
+            "example": 5
+          }
+        ],
+        "description": "Required scope: `campaigns:read`."
+      },
+      "post": {
+        "summary": "Add a custom conversion status",
+        "tags": [
+          "campaigns"
+        ],
+        "x-required-scope": "campaigns:write",
+        "description": "Required scope: `campaigns:write`. `per_click` sets how many conversions of the status one click may have. Adds a plain custom status (for example DepAttempt) or a repeat status (for example Dep2 = the 2nd Dep of a click). The same validation as the admin editor applies; a name that already exists returns 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "aliases": {
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "description": "Comma-separated list."
+                      }
+                    ]
+                  },
+                  "repeat": {
+                    "$ref": "#/components/schemas/ConversionStatusRepeat"
+                  },
+                  "per_click": {
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "paid_repeats",
+                      "unlimited"
+                    ],
+                    "default": "paid_repeats",
+                    "description": "Conversions of this status per click: once — any repeat is rejected (status_limit); paid_repeats — a repeat needs a payout and a new transaction ID; unlimited — every postback is recorded, even without payout (a used transaction ID is still rejected)."
+                  }
+                }
+              },
+              "example": {
+                "name": "Dep2",
+                "aliases": [
+                  "redep"
+                ],
+                "repeat": {
+                  "of": "Dep",
+                  "number": 2
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConversionStatus"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "name": "Dep2",
+                    "aliases": [
+                      "redep"
+                    ],
+                    "builtIn": false,
+                    "repeat": {
+                      "of": "Dep",
+                      "number": 2,
+                      "and_later": false
+                    },
+                    "per_click": "paid_repeats"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Campaign id.",
+            "example": 5
+          }
+        ]
+      }
+    },
+    "/campaigns/{id}/conversion-statuses/{status}": {
+      "patch": {
+        "summary": "Change aliases and/or the repeat rule of a status",
+        "tags": [
+          "campaigns"
+        ],
+        "x-required-scope": "campaigns:write",
+        "description": "Required scope: `campaigns:write`. `per_click` sets how many conversions of the status one click may have. The name is immutable. `repeat: null` removes the rule. Built-in statuses accept only `aliases`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "aliases": {
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "repeat": {
+                    "$ref": "#/components/schemas/ConversionStatusRepeat"
+                  },
+                  "per_click": {
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "paid_repeats",
+                      "unlimited"
+                    ],
+                    "default": "paid_repeats",
+                    "description": "Conversions of this status per click: once — any repeat is rejected (status_limit); paid_repeats — a repeat needs a payout and a new transaction ID; unlimited — every postback is recorded, even without payout (a used transaction ID is still rejected)."
+                  }
+                }
+              },
+              "example": {
+                "aliases": [
+                  "redep"
+                ],
+                "repeat": {
+                  "of": "Dep",
+                  "number": 2,
+                  "and_later": false
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConversionStatus"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "name": "Dep2",
+                    "aliases": [
+                      "redep"
+                    ],
+                    "builtIn": false,
+                    "repeat": {
+                      "of": "Dep",
+                      "number": 2,
+                      "and_later": false
+                    },
+                    "per_click": "paid_repeats"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Campaign id.",
+            "example": 5
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Dep2",
+            "description": "Conversion status name (case-insensitive, URL-encoded)."
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete a custom conversion status",
+        "tags": [
+          "campaigns"
+        ],
+        "x-required-scope": "campaigns:write",
+        "description": "Required scope: `campaigns:write`. Built-in statuses and base statuses that still have repeat statuses cannot be removed (422, the repeat statuses are listed in `details.statuses`). Conversion history and click snapshots keep the name; new postbacks with it are rejected as unknown. Check `GET …/usage` first.",
+        "responses": {
+          "204": {
+            "description": "Done, no content."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Campaign id.",
+            "example": 5
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Dep2",
+            "description": "Conversion status name (case-insensitive, URL-encoded)."
+          }
+        ]
+      }
+    },
     "/campaigns/{id}/conversion-statuses/{status}/usage": {
       "get": {
         "summary": "Where a conversion status is used",
@@ -6889,6 +7343,72 @@
           }
         },
         "additionalProperties": true
+      },
+      "ConversionStatus": {
+        "type": "object",
+        "required": [
+          "name",
+          "aliases",
+          "builtIn",
+          "repeat",
+          "per_click"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Internal status name: starts with a letter, up to 64 letters, digits, spaces, underscores or hyphens. Immutable."
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Incoming values (case-insensitive) that map to this status."
+          },
+          "builtIn": {
+            "type": "boolean",
+            "description": "Lead, Purchase, Reject and Trash cannot be removed or renamed."
+          },
+          "repeat": {
+            "$ref": "#/components/schemas/ConversionStatusRepeat"
+          },
+          "per_click": {
+            "type": "string",
+            "enum": [
+              "once",
+              "paid_repeats",
+              "unlimited"
+            ],
+            "default": "paid_repeats",
+            "description": "Conversions of this status per click: once — any repeat is rejected (status_limit); paid_repeats — a repeat needs a payout and a new transaction ID; unlimited — every postback is recorded, even without payout (a used transaction ID is still rejected)."
+          }
+        }
+      },
+      "ConversionStatusRepeat": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "of",
+          "number"
+        ],
+        "description": "Repeat rule. The Nth accepted conversion of the base status on one click gets this status instead, e.g. Dep2 = 2nd Dep. null — no rule.",
+        "properties": {
+          "of": {
+            "type": "string",
+            "description": "Base status name or alias; it must not have a repeat rule itself."
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 1000,
+            "description": "Which conversion of the base status this is."
+          },
+          "and_later": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also use this status for every later conversion that has no own rule."
+          }
+        }
       }
     }
   }

@@ -5,9 +5,43 @@
 The **Conversions** section in Campaign settings contains the campaign-wide status catalog. Every row has:
 
 - an immutable internal name used by GreenTDS;
-- comma-separated incoming aliases.
+- comma-separated incoming aliases;
+- **Per click** — how many conversions of this status one click may have;
+- **Repeat of** — an optional repeat rule: the status replaces the Nth conversion of another status.
 
 Matching is case-insensitive. A name or alias can belong to only one status. Lead, Purchase, Reject, and Trash cannot be renamed or deleted, but their aliases can be changed. Custom statuses such as Reg, Dep, or Install can be added without a fixed limit.
+
+### Conversions per click
+
+- **Once** — one conversion of this status per click. Any repeat, even with a payout and a new transaction ID, is rejected with `status_limit`. Use it for registrations. For a base status with repeat rules (see below) the repeat is rejected too, so its repeat statuses never fire.
+- **Paid repeats** — the default and the previous behaviour. A repeat is accepted only with a payout and a new transaction ID (see "Deduplication and Paid Repeats").
+- **Unlimited** — every postback creates a conversion, even without a payout. Use it for deposit attempts. Reusing a transaction ID is still rejected as `duplicate_tid`.
+
+### Repeat statuses: second and third deposit
+
+A custom status can have **Repeat of**: a base status, a number and an **and later** flag. The Nth accepted conversion of the base status on the same click is then recorded with this status. Example catalog:
+
+| Status | Aliases | Per click | Repeat of |
+|---|---|---|---|
+| Dep | dep, deposit | Paid repeats | — |
+| Dep2 | | Paid repeats | Dep, 2 |
+| Dep3Plus | | Paid repeats | Dep, 3, and later |
+| DepAttempt | dep_attempt | Unlimited | — |
+
+The affiliate network keeps sending `status=dep`. The first deposit is recorded as Dep, the second as Dep2, the third and every later one as Dep3Plus. Each status can have its own S2S postback and statistics column. The original incoming status stays in the history.
+
+Rules:
+
+- the number is 2 to 1000; one number of a base status belongs to one repeat status only;
+- without an exact rule for the number, the **and later** status with the highest lower number is used; without one the conversion keeps the base status;
+- all accepted conversions of the family (the base status and its repeat statuses) on the click are counted;
+- a repeat of the base status is checked as a paid repeat (payout and a new transaction ID) unless the statuses use **Unlimited**;
+- a repeat status cannot be the base of another status, and built-in statuses cannot be repeat statuses;
+- a base status cannot be deleted while it has repeat statuses.
+
+A status with the alias `dep2` can also be sent directly; the repeat rule is not applied then.
+
+The catalog can also be managed over the Management API: `GET/POST /campaigns/{id}/conversion-statuses`, `PATCH/DELETE /campaigns/{id}/conversion-statuses/{status}` ([reference](api-reference.md)).
 
 Deleting a custom status shows its current and historical uses before confirmation. Existing click snapshots, conversion history, and saved report definitions remain intact; the deleted name and aliases are no longer accepted as incoming values.
 
@@ -19,7 +53,7 @@ Besides the main `api/postback.php` address described below, there are short add
 
 - Registration: `https://<tracker domain>/join?ref={clickid}` sets `status=reg`, `payout=0`, `currency=USD`.
 - Deposit: `https://<tracker domain>/fund?ref={clickid}&sum={payout}&order={transaction_id}` sets `status=dep`, `currency=USD`, and maps `order` to `tid`.
-- Repeat deposit: the same `/fund` address. If the click id already has an accepted deposit (a status with the `dep` alias) and the campaign has a separate status with the `redep` alias (for example **Redeposit**), the next deposit is recorded with `status=redep`. Without a `redep` status every deposit stays `dep`. A separate S2S postback can be attached to the Redeposit status. A repeat with the same `order` is rejected as `duplicate_tid`.
+- Repeat deposit: the same `/fund` address. If the click id already has an accepted deposit (a status with the `dep` alias) and the campaign has a separate status with the `redep` alias (for example **Redeposit**), the next deposit is recorded with `status=redep`. Without a `redep` status every deposit stays `dep`; repeat rules (Dep2, Dep3Plus) can split them, see "Repeat statuses". A separate S2S postback can be attached to the Redeposit status. A repeat with the same `order` is rejected as `duplicate_tid`.
 
 GET and form POST are supported. If Key protection is enabled, add `pbkey`.
 These addresses use the shared handler with its validation and deduplication;

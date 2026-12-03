@@ -44,6 +44,10 @@ export TOKEN=gtds_...
 | [`PATCH /campaigns/{id}`](#patch-campaigns-id) | Переименовать кампанию и/или изменить её настройки | `campaigns:write` |
 | [`DELETE /campaigns/{id}`](#delete-campaigns-id) | Удалить кампанию вместе с её кликами и конверсиями | `campaigns:write` |
 | [`POST /campaigns/{id}/clone`](#post-campaigns-id-clone) | Клонировать кампанию | `campaigns:write` |
+| [`GET /campaigns/{id}/conversion-statuses`](#get-campaigns-id-conversion-statuses) | Каталог статусов конверсий кампании | `campaigns:read` |
+| [`POST /campaigns/{id}/conversion-statuses`](#post-campaigns-id-conversion-statuses) | Добавить свой статус конверсии | `campaigns:write` |
+| [`PATCH /campaigns/{id}/conversion-statuses/{status}`](#patch-campaigns-id-conversion-statuses-status) | Изменить aliases и/или правило повтора статуса | `campaigns:write` |
+| [`DELETE /campaigns/{id}/conversion-statuses/{status}`](#delete-campaigns-id-conversion-statuses-status) | Удалить свой статус конверсии | `campaigns:write` |
 | [`GET /campaigns/{id}/conversion-statuses/{status}/usage`](#get-campaigns-id-conversion-statuses-status-usage) | Где используется статус конверсии | `campaigns:read` |
 | [`GET /campaigns/{id}/report-fields`](#get-campaigns-id-report-fields) | Колонки статистики, доступные этой кампании | `stats:read` |
 
@@ -819,6 +823,217 @@ curl -X POST "$BASE/campaigns/5/clone" \
     }
 }
 ```
+
+<a id="get-campaigns-id-conversion-statuses"></a>
+
+### `GET /campaigns/{id}/conversion-statuses`
+
+Каталог статусов конверсий кампании.
+
+**Право:** `campaigns:read`
+
+| Параметр | Где | Тип | Описание |
+|---|---|---|---|
+| `id` | путь | integer | Обязательный. Идентификатор кампании. |
+
+**Запрос**
+
+```bash
+curl "$BASE/campaigns/5/conversion-statuses" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Ответ `200`**
+
+```json
+{
+    "data": [
+        {
+            "name": "Lead",
+            "aliases": [
+                "lead",
+                "pending",
+                "hold"
+            ],
+            "builtIn": true,
+            "repeat": null,
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "Dep",
+            "aliases": [
+                "dep",
+                "deposit"
+            ],
+            "builtIn": false,
+            "repeat": null,
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "Dep2",
+            "aliases": [
+                "redep"
+            ],
+            "builtIn": false,
+            "repeat": {
+                "of": "Dep",
+                "number": 2,
+                "and_later": false
+            },
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "Dep3Plus",
+            "aliases": [],
+            "builtIn": false,
+            "repeat": {
+                "of": "Dep",
+                "number": 3,
+                "and_later": true
+            },
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "DepAttempt",
+            "aliases": [
+                "dep_attempt"
+            ],
+            "builtIn": false,
+            "repeat": null,
+            "per_click": "unlimited"
+        }
+    ]
+}
+```
+
+<a id="post-campaigns-id-conversion-statuses"></a>
+
+### `POST /campaigns/{id}/conversion-statuses`
+
+Добавить свой статус конверсии.
+
+**Право:** `campaigns:write`
+
+Добавляет обычный статус (например, DepAttempt — попытка депозита) или статус повтора (например, Dep2 — второй Dep одного клика). `repeat.of` — базовый статус, `repeat.number` — какой по счёту (от 2), `repeat.and_later: true` — этот же статус и для всех следующих без своего правила. `per_click` — сколько конверсий этого статуса допускает один клик: `once` — одна, повтор отклоняется (`status_limit`); `paid_repeats` (по умолчанию) — повтор только с выплатой и новым transaction ID; `unlimited` — каждая, даже без выплаты (повтор того же transaction ID всё равно отклоняется). Проверки те же, что в редакторе админки; занятое имя — `409`.
+
+| Параметр | Где | Тип | Описание |
+|---|---|---|---|
+| `id` | путь | integer | Обязательный. Идентификатор кампании. |
+
+**Запрос**
+
+```bash
+curl -X POST "$BASE/campaigns/5/conversion-statuses" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Dep2",
+    "aliases": [
+        "redep"
+    ],
+    "repeat": {
+        "of": "Dep",
+        "number": 2
+    }
+}'
+```
+
+**Ответ `201`**
+
+```json
+{
+    "data": {
+        "name": "Dep2",
+        "aliases": [
+            "redep"
+        ],
+        "builtIn": false,
+        "repeat": {
+            "of": "Dep",
+            "number": 2,
+            "and_later": false
+        },
+        "per_click": "paid_repeats"
+    }
+}
+```
+
+<a id="patch-campaigns-id-conversion-statuses-status"></a>
+
+### `PATCH /campaigns/{id}/conversion-statuses/{status}`
+
+Изменить aliases и/или правило повтора статуса.
+
+**Право:** `campaigns:write`
+
+Имя статуса не меняется. `repeat: null` снимает правило, `per_click` меняет число конверсий на клик. У встроенных статусов меняются только `aliases`.
+
+| Параметр | Где | Тип | Описание |
+|---|---|---|---|
+| `id` | путь | integer | Обязательный. Идентификатор кампании. |
+| `status` | путь | string | Обязательный. Название статуса конверсии (регистр не важен, в URL-кодировке). |
+
+**Запрос**
+
+```bash
+curl -X PATCH "$BASE/campaigns/5/conversion-statuses/Dep2" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "aliases": [
+        "redep"
+    ],
+    "repeat": {
+        "of": "Dep",
+        "number": 2,
+        "and_later": false
+    }
+}'
+```
+
+**Ответ `200`**
+
+```json
+{
+    "data": {
+        "name": "Dep2",
+        "aliases": [
+            "redep"
+        ],
+        "builtIn": false,
+        "repeat": {
+            "of": "Dep",
+            "number": 2,
+            "and_later": false
+        },
+        "per_click": "paid_repeats"
+    }
+}
+```
+
+<a id="delete-campaigns-id-conversion-statuses-status"></a>
+
+### `DELETE /campaigns/{id}/conversion-statuses/{status}`
+
+Удалить свой статус конверсии.
+
+**Право:** `campaigns:write`
+
+Встроенные статусы и базовый статус, у которого ещё есть статусы повтора, не удаляются (`422`, статусы повтора — в `details.statuses`). История конверсий и снимки кликов сохраняют имя; новые postbacks с ним отклоняются как неизвестные. Перед удалением проверьте `GET …/usage`.
+
+| Параметр | Где | Тип | Описание |
+|---|---|---|---|
+| `id` | путь | integer | Обязательный. Идентификатор кампании. |
+| `status` | путь | string | Обязательный. Название статуса конверсии (регистр не важен, в URL-кодировке). |
+
+**Запрос**
+
+```bash
+curl -X DELETE "$BASE/campaigns/5/conversion-statuses/Dep2" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Ответ `204`** — без тела
 
 <a id="get-campaigns-id-conversion-statuses-status-usage"></a>
 

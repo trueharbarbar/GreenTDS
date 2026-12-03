@@ -2117,7 +2117,9 @@ class Db
         string $currency,
         bool $payoutProvided,
         bool $tidDeduplicationEnabled,
-        string $paidRepeatWithoutTid
+        string $paidRepeatWithoutTid,
+        ?array $repeatPlan = null,
+        array $perClickModes = []
     ): array {
         try {
             return $this->immediate_transaction(function (SQLite3 $db) use (
@@ -2132,7 +2134,9 @@ class Db
                 $currency,
                 $payoutProvided,
                 $tidDeduplicationEnabled,
-                $paidRepeatWithoutTid
+                $paidRepeatWithoutTid,
+                $repeatPlan,
+                $perClickModes
             ): array {
                 $clickStmt = $db->prepare('SELECT * FROM clicks WHERE clickid = :clickid LIMIT 1');
                 if ($clickStmt === false) {
@@ -2172,9 +2176,64 @@ class Db
                     }
                 }
 
+                $incomingStatus = $status;
+                $modeOf = static fn(string $name): string => (string)($perClickModes[strtolower($name)] ?? 'paid_repeats');
+                $countStatuses = static function (array $names) use ($db, $clickid): int {
+                    $placeholders = [];
+                    foreach (array_values($names) as $index => $_) {
+                        $placeholders[] = ':status' . $index;
+                    }
+                    $stmt = $db->prepare(
+                        'SELECT COUNT(*) FROM conversions WHERE clickid = :clickid AND status COLLATE NOCASE IN ('
+                        . implode(',', $placeholders) . ')'
+                    );
+                    if ($stmt === false) {
+                        throw new Exception('Failed to prepare status count: ' . $db->lastErrorMsg());
+                    }
+                    $stmt->bindValue(':clickid', $clickid, SQLITE3_TEXT);
+                    foreach (array_values($names) as $index => $name) {
+                        $stmt->bindValue(':status' . $index, (string)$name, SQLITE3_TEXT);
+                    }
+                    $result = $stmt->execute();
+                    $row = $result === false ? false : $result->fetchArray(SQLITE3_NUM);
+                    return (int)(is_array($row) ? ($row[0] ?? 0) : 0);
+                };
+
+                // Repeat rules (Dep2 = 2nd Dep, ...): count earlier conversions of the
+                // base status family inside this transaction, so parallel postbacks
+                // cannot both become the same repeat.
+                $repeatOccurrence = 1;
+                if (is_array($repeatPlan) && is_array($repeatPlan['family'] ?? null) && $repeatPlan['family'] !== []) {
+                    $repeatOccurrence = $countStatuses($repeatPlan['family']) + 1;
+                    if ($repeatOccurrence >= 2) {
+                        if (!class_exists(ConversionSettings::class, false)) {
+                            require_once __DIR__ . '/../campaign.php';
+                        }
+                        $status = ConversionSettings::statusForOccurrence($repeatPlan, $repeatOccurrence);
+                    }
+                }
+
+                // Conversions per click: "once" refuses any second conversion of the
+                // status (for a base status — of its whole repeat family).
+                $onceViolated = ($modeOf($incomingStatus) === 'once' && ($repeatOccurrence >= 2
+                        || (!is_array($repeatPlan) && $countStatuses([$incomingStatus]) > 0)))
+                    || (strcasecmp($status, $incomingStatus) !== 0 && $modeOf($status) === 'once'
+                        && $countStatuses([$status]) > 0);
+                if ($onceViolated) {
+                    return [
+                        'accepted' => false,
+                        'code' => 'status_limit',
+                        'message' => 'This status is allowed only once per click.',
+                    ];
+                }
+                $unlimited = $modeOf($incomingStatus) === 'unlimited' && $modeOf($status) === 'unlimited';
+
                 $currentStatus = isset($click['status']) ? (string)$click['status'] : '';
                 $sameStatus = $currentStatus !== '' && strcasecmp($currentStatus, $status) === 0;
-                if ($sameStatus) {
+                // A repeat of the base status is a paid repeat even when it gets a new
+                // name, so a duplicate postback without payout cannot invent Dep2.
+                // "unlimited" statuses (deposit attempts...) accept every repeat.
+                if (!$unlimited && ($sameStatus || $repeatOccurrence >= 2)) {
                     if (!$payoutProvided || $payout <= 0) {
                         return ['accepted' => false, 'code' => 'duplicate_status', 'message' => 'The click already has this status.'];
                     }
@@ -2240,6 +2299,7 @@ class Db
                     'code' => 'accepted',
                     'message' => 'Conversion accepted.',
                     'conversion_id' => $conversionId,
+                    'status' => $status,
                     'click' => $click,
                 ];
             });

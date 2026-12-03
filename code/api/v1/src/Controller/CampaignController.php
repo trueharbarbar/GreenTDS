@@ -139,6 +139,215 @@ final class CampaignController
     }
 
     /**
+     * The campaign's conversion status catalog: built-in and custom statuses with
+     * their incoming aliases and repeat rules.
+     *
+     * @param array<string, string> $params
+     */
+    public function statuses(Request $request, array $params): JsonResponse
+    {
+        $id = (int)$params['id'];
+        $this->campaigns->require($id);
+        return JsonResponse::ok(array_map(
+            self::presentStatus(...),
+            $this->readStatusCatalog($id)
+        ));
+    }
+
+    /**
+     * Adds a custom status, e.g. DepAttempt, or a repeat status such as Dep2
+     * (assigned automatically to the 2nd Dep of a click).
+     *
+     * @param array<string, string> $params
+     */
+    public function createStatus(Request $request, array $params): JsonResponse
+    {
+        $id = (int)$params['id'];
+        $this->campaigns->require($id);
+        $body = $request->json();
+        Input::rejectUnknown($body, ['name', 'aliases', 'repeat', 'per_click']);
+        $name = trim((string)Input::string($body, 'name', 64, true));
+
+        $catalog = $this->readStatusCatalog($id);
+        if (self::findStatus($catalog, $name) !== null) {
+            throw ApiException::conflict("Conversion status {$name} already exists.", [], 'status_exists');
+        }
+        $row = ['name' => $name, 'aliases' => self::readAliases($body)];
+        if (array_key_exists('repeat', $body) && $body['repeat'] !== null) {
+            $row['repeat'] = self::readRepeat($body['repeat']);
+        }
+        if (array_key_exists('per_click', $body)) {
+            $row['per_click'] = self::readPerClick($body);
+        }
+        $catalog[] = $row;
+        $this->applySettings($id, ['conversions' => ['statuses' => $catalog]]);
+
+        $saved = self::findStatus($this->readStatusCatalog($id), $name);
+        return JsonResponse::created(
+            self::presentStatus($saved ?? $row),
+            ['Location' => Request::ROUTE_MARKER . '/campaigns/' . $id . '/conversion-statuses/' . rawurlencode($name)]
+        );
+    }
+
+    /**
+     * Changes aliases and/or the repeat rule of a status. The name is immutable,
+     * because clicks, history and reports refer to it.
+     *
+     * @param array<string, string> $params
+     */
+    public function updateStatus(Request $request, array $params): JsonResponse
+    {
+        $id = (int)$params['id'];
+        $this->campaigns->require($id);
+        $body = $request->json();
+        Input::rejectUnknown($body, ['aliases', 'repeat', 'per_click']);
+        if (array_intersect(['aliases', 'repeat', 'per_click'], array_keys($body)) === []) {
+            throw ApiException::validation("Provide 'aliases', 'repeat' and/or 'per_click'.");
+        }
+
+        $catalog = $this->readStatusCatalog($id);
+        $index = self::findStatus($catalog, $params['status'], true);
+        if ($index === null) {
+            throw ApiException::notFound("Conversion status {$params['status']} not found.");
+        }
+        if (array_key_exists('aliases', $body)) {
+            $catalog[$index]['aliases'] = self::readAliases($body);
+        }
+        if (array_key_exists('repeat', $body)) {
+            if ($body['repeat'] === null) {
+                unset($catalog[$index]['repeat']);
+            } else {
+                $catalog[$index]['repeat'] = self::readRepeat($body['repeat']);
+            }
+        }
+        if (array_key_exists('per_click', $body)) {
+            $catalog[$index]['per_click'] = self::readPerClick($body);
+        }
+        $name = $catalog[$index]['name'];
+        $this->applySettings($id, ['conversions' => ['statuses' => $catalog]]);
+
+        return JsonResponse::ok(self::presentStatus(self::findStatus($this->readStatusCatalog($id), $name)));
+    }
+
+    /**
+     * Removes a custom status. History, click snapshots and reports keep the name;
+     * new postbacks with it or its aliases are rejected as unknown.
+     *
+     * @param array<string, string> $params
+     */
+    public function deleteStatus(Request $request, array $params): JsonResponse
+    {
+        $id = (int)$params['id'];
+        $this->campaigns->require($id);
+        $catalog = $this->readStatusCatalog($id);
+        $index = self::findStatus($catalog, $params['status'], true);
+        if ($index === null) {
+            throw ApiException::notFound("Conversion status {$params['status']} not found.");
+        }
+        $name = $catalog[$index]['name'];
+        if (in_array($name, \ConversionStatus::BUILT_INS, true)) {
+            throw ApiException::validation("Built-in conversion status {$name} cannot be removed.");
+        }
+        $dependants = array_values(array_map(
+            static fn(array $status): string => $status['name'],
+            array_filter($catalog, static fn(array $status): bool => strcasecmp((string)($status['repeat']['of'] ?? ''), $name) === 0)
+        ));
+        if ($dependants !== []) {
+            throw ApiException::validation(
+                "Remove or change the repeat statuses of {$name} first.",
+                ['statuses' => $dependants]
+            );
+        }
+        array_splice($catalog, $index, 1);
+        $this->applySettings($id, ['conversions' => ['statuses' => $catalog]]);
+        return JsonResponse::noContent();
+    }
+
+    /** @return list<array{name:string,aliases:list<string>,repeat?:array}> */
+    private function readStatusCatalog(int $id): array
+    {
+        $settings = $this->context->db->get_campaign_settings($id);
+        $conversions = \ConversionSettings::fromArray(is_array($settings['conversions'] ?? null) ? $settings['conversions'] : []);
+        return array_map(
+            static fn(\ConversionStatus $status): array => $status->jsonSerialize(),
+            $conversions->statuses
+        );
+    }
+
+    /**
+     * @param list<array{name:string}> $catalog
+     * @return array<string,mixed>|int|null the row, or its index when $wantIndex
+     */
+    private static function findStatus(array $catalog, string $name, bool $wantIndex = false): array|int|null
+    {
+        foreach ($catalog as $index => $status) {
+            if (strcasecmp($status['name'], trim($name)) === 0) {
+                return $wantIndex ? $index : $status;
+            }
+        }
+        return null;
+    }
+
+    /** @param array<string,mixed>|null $status */
+    private static function presentStatus(?array $status): array
+    {
+        $status ??= [];
+        $name = (string)($status['name'] ?? '');
+        return [
+            'name' => $name,
+            'aliases' => array_values((array)($status['aliases'] ?? [])),
+            'builtIn' => in_array($name, \ConversionStatus::BUILT_INS, true),
+            'repeat' => $status['repeat'] ?? null,
+            'per_click' => (string)($status['per_click'] ?? \ConversionStatus::DEFAULT_PER_CLICK),
+        ];
+    }
+
+    /** @param array<string,mixed> $body */
+    private static function readPerClick(array $body): string
+    {
+        try {
+            return \ConversionStatus::parsePerClick($body['per_click']);
+        } catch (\InvalidArgumentException $exception) {
+            throw ApiException::validation($exception->getMessage(), ['field' => 'per_click']);
+        }
+    }
+
+    /** @param array<string,mixed> $body @return list<string> */
+    private static function readAliases(array $body): array
+    {
+        $aliases = $body['aliases'] ?? [];
+        if (is_string($aliases)) {
+            $aliases = explode(',', $aliases);
+        }
+        if (!is_array($aliases) || !array_is_list($aliases)) {
+            throw ApiException::validation("'aliases' must be a list of strings.");
+        }
+        $result = [];
+        foreach ($aliases as $alias) {
+            if (!is_string($alias) || mb_strlen($alias) > 64 || preg_match('/[\x00-\x1F\x7F]/', $alias) === 1) {
+                throw ApiException::validation("'aliases' must be strings of at most 64 characters.");
+            }
+            if (trim($alias) !== '') {
+                $result[] = trim($alias);
+            }
+        }
+        return $result;
+    }
+
+    private static function readRepeat(mixed $repeat): array
+    {
+        if (!is_array($repeat) || array_is_list($repeat)) {
+            throw ApiException::validation("'repeat' must be an object with 'of', 'number' and optional 'and_later', or null.");
+        }
+        Input::rejectUnknown($repeat, ['of', 'number', 'and_later']);
+        return [
+            'of' => trim((string)Input::string($repeat, 'of', 64, true)),
+            'number' => (int)Input::int($repeat, 'number', 2, \ConversionStatus::MAX_REPEAT_NUMBER, null, true),
+            'and_later' => Input::bool($repeat, 'and_later'),
+        ];
+    }
+
+    /**
      * Where a conversion status is referenced, so a client can tell whether it is safe to remove.
      *
      * @param array<string, string> $params

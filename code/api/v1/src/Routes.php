@@ -44,6 +44,10 @@ final class Routes
         $router->add('PATCH', '/campaigns/{id:int}', Scopes::CAMPAIGNS_WRITE, $campaigns->update(...));
         $router->add('DELETE', '/campaigns/{id:int}', Scopes::CAMPAIGNS_WRITE, $campaigns->delete(...));
         $router->add('POST', '/campaigns/{id:int}/clone', Scopes::CAMPAIGNS_WRITE, $campaigns->clone(...));
+        $router->add('GET', '/campaigns/{id:int}/conversion-statuses', Scopes::CAMPAIGNS_READ, $campaigns->statuses(...));
+        $router->add('POST', '/campaigns/{id:int}/conversion-statuses', Scopes::CAMPAIGNS_WRITE, $campaigns->createStatus(...));
+        $router->add('PATCH', '/campaigns/{id:int}/conversion-statuses/{status}', Scopes::CAMPAIGNS_WRITE, $campaigns->updateStatus(...));
+        $router->add('DELETE', '/campaigns/{id:int}/conversion-statuses/{status}', Scopes::CAMPAIGNS_WRITE, $campaigns->deleteStatus(...));
         $router->add('GET', '/campaigns/{id:int}/conversion-statuses/{status}/usage', Scopes::CAMPAIGNS_READ, $campaigns->statusUsage(...));
         $router->add('GET', '/campaigns/{id:int}/report-fields', Scopes::STATS_READ, $meta->campaignReportFields(...));
 

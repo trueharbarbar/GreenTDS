@@ -191,6 +191,76 @@ class ManagementApiHttpTest extends TestCase
         $this->assertSame(405, $this->call('PUT', "/campaigns/{$id}", ['name' => 'x'], self::$adminToken)['status']);
     }
 
+    public function testConversionStatusCatalogCanBeManagedOverTheApi(): void
+    {
+        $id = $this->call('POST', '/campaigns', ['name' => 'Statuses'], self::$adminToken)['json']['data']['id'];
+        $base = "/campaigns/{$id}/conversion-statuses";
+
+        $list = $this->call('GET', $base, null, self::$adminToken);
+        $this->assertSame(200, $list['status'], $list['body']);
+        $this->assertSame(['Lead', 'Purchase', 'Reject', 'Trash'], array_column($list['json']['data'], 'name'));
+        $this->assertTrue($list['json']['data'][0]['builtIn']);
+
+        $dep = $this->call('POST', $base, ['name' => 'Dep', 'aliases' => ['dep', 'deposit']], self::$adminToken);
+        $this->assertSame(201, $dep['status'], $dep['body']);
+        $this->assertSame(['name' => 'Dep', 'aliases' => ['dep', 'deposit'], 'builtIn' => false, 'repeat' => null, 'per_click' => 'paid_repeats'], $dep['json']['data']);
+        $this->assertStringEndsWith("{$base}/Dep", $dep['headers']['location']);
+
+        $dep2 = $this->call('POST', $base, ['name' => 'Dep2', 'repeat' => ['of' => 'dep', 'number' => 2]], self::$adminToken);
+        $this->assertSame(201, $dep2['status'], $dep2['body']);
+        $this->assertSame(['of' => 'Dep', 'number' => 2, 'and_later' => false], $dep2['json']['data']['repeat']);
+        $dep3 = $this->call('POST', $base, ['name' => 'Dep3Plus', 'aliases' => 'dep3', 'repeat' => ['of' => 'Dep', 'number' => 3, 'and_later' => true]], self::$adminToken);
+        $this->assertSame(201, $dep3['status'], $dep3['body']);
+        $attempt = $this->call('POST', $base, ['name' => 'DepAttempt', 'aliases' => ['dep_attempt'], 'per_click' => 'unlimited'], self::$adminToken);
+        $this->assertSame(201, $attempt['status'], $attempt['body']);
+        $this->assertSame('unlimited', $attempt['json']['data']['per_click']);
+
+        foreach ([
+            [['name' => 'Dep'], 409],
+            [['name' => 'lead'], 409],
+            [['name' => 'X', 'aliases' => ['deposit']], 422],
+            [['name' => 'X', 'repeat' => ['of' => 'Nope', 'number' => 2]], 422],
+            [['name' => 'X', 'repeat' => ['of' => 'Dep', 'number' => 1]], 422],
+            [['name' => 'X', 'repeat' => ['of' => 'Dep', 'number' => 2]], 422],
+            [['name' => 'X', 'repeat' => ['of' => 'Dep2', 'number' => 3]], 422],
+            [['name' => 'X', 'extra' => true], 422],
+            [['name' => '1bad'], 422],
+            [['name' => 'X', 'per_click' => 'twice'], 422],
+        ] as $index => [$body, $expected]) {
+            $response = $this->call('POST', $base, $body, self::$adminToken);
+            $this->assertSame($expected, $response['status'], "invalid create #{$index}: " . $response['body']);
+        }
+
+        $patched = $this->call('PATCH', "{$base}/dep2", ['aliases' => ['redep'], 'repeat' => ['of' => 'Dep', 'number' => 2, 'and_later' => false]], self::$adminToken);
+        $this->assertSame(200, $patched['status'], $patched['body']);
+        $this->assertSame(['redep'], $patched['json']['data']['aliases']);
+        $cleared = $this->call('PATCH', "{$base}/DepAttempt", ['repeat' => null], self::$adminToken);
+        $this->assertSame(200, $cleared['status'], $cleared['body']);
+        $this->assertNull($cleared['json']['data']['repeat']);
+        $once = $this->call('PATCH', "{$base}/Lead", ['per_click' => 'once'], self::$adminToken);
+        $this->assertSame(200, $once['status'], $once['body']);
+        $this->assertSame('once', $once['json']['data']['per_click']);
+        $this->assertSame(404, $this->call('PATCH', "{$base}/Nope", ['aliases' => []], self::$adminToken)['status']);
+        $this->assertSame(422, $this->call('PATCH', "{$base}/Dep2", ['name' => 'Other'], self::$adminToken)['status']);
+        $this->assertSame(422, $this->call('PATCH', "{$base}/Lead", ['repeat' => ['of' => 'Dep', 'number' => 5]], self::$adminToken)['status']);
+
+        $settings = $this->call('GET', "/campaigns/{$id}", null, self::$adminToken)['json']['data']['settings'];
+        $names = array_column($settings['conversions']['statuses'], 'name');
+        $this->assertSame(['Lead', 'Purchase', 'Reject', 'Trash', 'Dep', 'Dep2', 'Dep3Plus', 'DepAttempt'], $names);
+
+        $this->assertSame(422, $this->call('DELETE', "{$base}/Lead", null, self::$adminToken)['status']);
+        $blocked = $this->call('DELETE', "{$base}/Dep", null, self::$adminToken);
+        $this->assertSame(422, $blocked['status']);
+        $this->assertSame(['Dep2', 'Dep3Plus'], $blocked['json']['error']['details']['statuses']);
+        $this->assertSame(204, $this->call('DELETE', "{$base}/" . 'Dep3Plus', null, self::$adminToken)['status']);
+        $this->assertSame(204, $this->call('DELETE', "{$base}/Dep2", null, self::$adminToken)['status']);
+        $this->assertSame(204, $this->call('DELETE', "{$base}/Dep", null, self::$adminToken)['status']);
+        $this->assertSame(404, $this->call('DELETE', "{$base}/Dep", null, self::$adminToken)['status']);
+        $this->assertSame(403, $this->call('POST', $base, ['name' => 'RO'], self::$readOnlyToken)['status']);
+        $this->assertSame(200, $this->call('GET', $base, null, self::$readOnlyToken)['status']);
+        $this->assertSame(204, $this->call('DELETE', "/campaigns/{$id}", null, self::$adminToken)['status']);
+    }
+
     public function testTokenIsLimitedToItsScopesAndRefusedWritesAreAudited(): void
     {
         $this->assertSame(200, $this->call('GET', '/campaigns', null, self::$readOnlyToken)['status']);

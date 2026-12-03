@@ -44,6 +44,10 @@ export TOKEN=gtds_...
 | [`PATCH /campaigns/{id}`](#patch-campaigns-id) | Rename a campaign and/or change its settings | `campaigns:write` |
 | [`DELETE /campaigns/{id}`](#delete-campaigns-id) | Delete a campaign together with its clicks and conversions | `campaigns:write` |
 | [`POST /campaigns/{id}/clone`](#post-campaigns-id-clone) | Clone a campaign | `campaigns:write` |
+| [`GET /campaigns/{id}/conversion-statuses`](#get-campaigns-id-conversion-statuses) | Conversion status catalog of a campaign | `campaigns:read` |
+| [`POST /campaigns/{id}/conversion-statuses`](#post-campaigns-id-conversion-statuses) | Add a custom conversion status | `campaigns:write` |
+| [`PATCH /campaigns/{id}/conversion-statuses/{status}`](#patch-campaigns-id-conversion-statuses-status) | Change aliases and/or the repeat rule of a status | `campaigns:write` |
+| [`DELETE /campaigns/{id}/conversion-statuses/{status}`](#delete-campaigns-id-conversion-statuses-status) | Delete a custom conversion status | `campaigns:write` |
 | [`GET /campaigns/{id}/conversion-statuses/{status}/usage`](#get-campaigns-id-conversion-statuses-status-usage) | Where a conversion status is used | `campaigns:read` |
 | [`GET /campaigns/{id}/report-fields`](#get-campaigns-id-report-fields) | Statistics columns available for this campaign | `stats:read` |
 
@@ -819,6 +823,217 @@ curl -X POST "$BASE/campaigns/5/clone" \
     }
 }
 ```
+
+<a id="get-campaigns-id-conversion-statuses"></a>
+
+### `GET /campaigns/{id}/conversion-statuses`
+
+Conversion status catalog of a campaign.
+
+**Scope:** `campaigns:read`
+
+| Parameter | In | Type | Description |
+|---|---|---|---|
+| `id` | path | integer | Required. Campaign id. |
+
+**Request**
+
+```bash
+curl "$BASE/campaigns/5/conversion-statuses" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Response `200`**
+
+```json
+{
+    "data": [
+        {
+            "name": "Lead",
+            "aliases": [
+                "lead",
+                "pending",
+                "hold"
+            ],
+            "builtIn": true,
+            "repeat": null,
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "Dep",
+            "aliases": [
+                "dep",
+                "deposit"
+            ],
+            "builtIn": false,
+            "repeat": null,
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "Dep2",
+            "aliases": [
+                "redep"
+            ],
+            "builtIn": false,
+            "repeat": {
+                "of": "Dep",
+                "number": 2,
+                "and_later": false
+            },
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "Dep3Plus",
+            "aliases": [],
+            "builtIn": false,
+            "repeat": {
+                "of": "Dep",
+                "number": 3,
+                "and_later": true
+            },
+            "per_click": "paid_repeats"
+        },
+        {
+            "name": "DepAttempt",
+            "aliases": [
+                "dep_attempt"
+            ],
+            "builtIn": false,
+            "repeat": null,
+            "per_click": "unlimited"
+        }
+    ]
+}
+```
+
+<a id="post-campaigns-id-conversion-statuses"></a>
+
+### `POST /campaigns/{id}/conversion-statuses`
+
+Add a custom conversion status.
+
+**Scope:** `campaigns:write`
+
+Required scope: `campaigns:write`. `per_click` sets how many conversions of the status one click may have. Adds a plain custom status (for example DepAttempt) or a repeat status (for example Dep2 = the 2nd Dep of a click). The same validation as the admin editor applies; a name that already exists returns 409.
+
+| Parameter | In | Type | Description |
+|---|---|---|---|
+| `id` | path | integer | Required. Campaign id. |
+
+**Request**
+
+```bash
+curl -X POST "$BASE/campaigns/5/conversion-statuses" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Dep2",
+    "aliases": [
+        "redep"
+    ],
+    "repeat": {
+        "of": "Dep",
+        "number": 2
+    }
+}'
+```
+
+**Response `201`**
+
+```json
+{
+    "data": {
+        "name": "Dep2",
+        "aliases": [
+            "redep"
+        ],
+        "builtIn": false,
+        "repeat": {
+            "of": "Dep",
+            "number": 2,
+            "and_later": false
+        },
+        "per_click": "paid_repeats"
+    }
+}
+```
+
+<a id="patch-campaigns-id-conversion-statuses-status"></a>
+
+### `PATCH /campaigns/{id}/conversion-statuses/{status}`
+
+Change aliases and/or the repeat rule of a status.
+
+**Scope:** `campaigns:write`
+
+Required scope: `campaigns:write`. `per_click` sets how many conversions of the status one click may have. The name is immutable. `repeat: null` removes the rule. Built-in statuses accept only `aliases`.
+
+| Parameter | In | Type | Description |
+|---|---|---|---|
+| `id` | path | integer | Required. Campaign id. |
+| `status` | path | string | Required. Conversion status name (case-insensitive, URL-encoded). |
+
+**Request**
+
+```bash
+curl -X PATCH "$BASE/campaigns/5/conversion-statuses/Dep2" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "aliases": [
+        "redep"
+    ],
+    "repeat": {
+        "of": "Dep",
+        "number": 2,
+        "and_later": false
+    }
+}'
+```
+
+**Response `200`**
+
+```json
+{
+    "data": {
+        "name": "Dep2",
+        "aliases": [
+            "redep"
+        ],
+        "builtIn": false,
+        "repeat": {
+            "of": "Dep",
+            "number": 2,
+            "and_later": false
+        },
+        "per_click": "paid_repeats"
+    }
+}
+```
+
+<a id="delete-campaigns-id-conversion-statuses-status"></a>
+
+### `DELETE /campaigns/{id}/conversion-statuses/{status}`
+
+Delete a custom conversion status.
+
+**Scope:** `campaigns:write`
+
+Required scope: `campaigns:write`. Built-in statuses and base statuses that still have repeat statuses cannot be removed (422, the repeat statuses are listed in `details.statuses`). Conversion history and click snapshots keep the name; new postbacks with it are rejected as unknown. Check `GET …/usage` first.
+
+| Parameter | In | Type | Description |
+|---|---|---|---|
+| `id` | path | integer | Required. Campaign id. |
+| `status` | path | string | Required. Conversion status name (case-insensitive, URL-encoded). |
+
+**Request**
+
+```bash
+curl -X DELETE "$BASE/campaigns/5/conversion-statuses/Dep2" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Response `204`** — no body
 
 <a id="get-campaigns-id-conversion-statuses-status-usage"></a>
 

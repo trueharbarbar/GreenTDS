@@ -84,7 +84,9 @@ final class ConversionService
             $currency,
             $payoutProvided,
             $campaign->conversions->tidDeduplicationEnabled,
-            $campaign->conversions->paidRepeatWithoutTid
+            $campaign->conversions->paidRepeatWithoutTid,
+            $campaign->conversions->repeatPlan($status),
+            $campaign->conversions->perClickModes()
         );
 
         if (!($result['accepted'] ?? false)) {
@@ -98,6 +100,8 @@ final class ConversionService
             return $result;
         }
 
+        // The storage layer may rename a repeat of the base status (Dep -> Dep2).
+        $status = is_string($result['status'] ?? null) && $result['status'] !== '' ? $result['status'] : $status;
         $click = is_array($result['click'] ?? null) ? $result['click'] : [];
         process_conversion_s2s_postbacks(
             $campaign->postback->s2sPostbacks,
@@ -115,7 +119,7 @@ final class ConversionService
             $currency,
             $source
         ));
-        return $result + ['status' => $status];
+        return ['status' => $status] + $result;
     }
 
     private function reject(string $code, string $message): array
