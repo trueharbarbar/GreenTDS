@@ -119,7 +119,63 @@ All incoming and outgoing postbacks are listed in the admin panel under **Logs �
 4. Make a real click through the campaign link, take its clickid from the click log and open the postback URL with it. The answer must be `accepted`.
 5. Test postbacks from the network dashboard usually carry no real clickid and get `click_not_found`. That is expected.
 
-## 8. FAQ
+## 8. Outgoing postbacks to the traffic source (S2S)
+
+An incoming postback is the network telling the tracker about a conversion. An **outgoing (S2S)** postback is the tracker passing it on: to the traffic source (Facebook via a service, an ad network, an app) or to another tracker. Keitaro calls it a postback to the source, Binom a traffic source postback.
+
+### Where
+
+Campaign settings → **Postbacks → S2S**. Each rule is one row:
+
+| Field | Value |
+|---|---|
+| **URL** | the receiver's address with macros (below) |
+| **Method** | `GET` — parameters in the URL; `POST` — the same URL parameters are sent as a form body. Use GET if the receiver reads the URL only |
+| **Conversion statuses** | which statuses trigger it; several can be selected, custom ones included (DepAttempt, Dep2, Dep3Plus) |
+| **Events** | optional landing events (scroll, time on page, custom events) |
+
+Statuses and events are OR-ed: any selected status **or** event triggers the rule. A rule without statuses and events sends nothing. Use separate rules for different receivers or statuses, e.g. Lead and Purchase to a network, Redeposit to an app as well.
+
+### When it is sent
+
+- For every **accepted** conversion with a selected status. A rejected postback (duplicate, unknown status) is not passed on.
+- A paid repeat (a second deposit with a new `tid`) is a separate send.
+- Repeat statuses are sent under their own name: a second deposit arrives as Dep2 when the rule selects Dep2.
+
+### URL macros
+
+| Macro | Value |
+|---|---|
+| `{clickid}` | the click's clickid |
+| `{userid}` | visitor id |
+| `{domain}` | tracker domain |
+| `{status}` | the status the conversion was recorded with (catalog name, e.g. Purchase or Dep2) |
+| `{payout}` | amount of **this** conversion in USD (not the click total) |
+| `{currency}` | currency of the incoming postback |
+| `{country}`, `{lang}`, `{os}`, `{device}`, `{brand}`, `{model}`, `{isp}`, `{ip}`, `{ua}` | click data |
+| `{c.<parameter>}` | any parameter that came with the click, e.g. `{c.fbclid}`, `{c.s2}`, `{c.session_user_id}` |
+| `{hash:<macro>}` | md5 of the value, e.g. `{hash:clickid}` |
+| `{random:1-100}` | a random number in the range |
+
+A macro without a value (e.g. the click had no `s3`) becomes an **empty string**; the macro text is never sent.
+
+Event rules also get `{event}`, `{event_value}`, `{step_index}`, `{variant}` and `{trigger_type}`. `{status}` and `{payout}` are meant for conversion sends.
+
+### Examples
+
+```text
+GET  https://tracker.example/postback?subid={clickid}&status={status}&payout={payout}
+GET  https://ads.example/conversion?click_id={hash:clickid}
+POST https://events.example/event?event=deposit&amount={payout}&currency=USD&session_id={c.session_user_id}&country={country}
+```
+
+If the receiver needs its own status text (e.g. `event=deposit` instead of Purchase), create a separate rule for that status and write the value into the URL instead of `{status}`.
+
+### Checking delivery
+
+Admin panel → **Logs → Postbacks**: each conversion send shows the final URL, the HTTP code and the start of the receiver's answer. `Delivered` means a 2xx answer, `Failed` an error or another code. Event sends do not wait for an answer ("Sent · response not checked") and are never retried, so pass money and deposits through conversion statuses, not events.
+
+## 9. FAQ
 
 **Where do I send a custom status, e.g. a deposit attempt?** To `/api/postback.php` with `status=<status alias>`, e.g. `status=dep_attempt`. The campaign needs a DepAttempt status with that alias.
 
@@ -127,4 +183,4 @@ All incoming and outgoing postbacks are listed in the admin panel under **Logs �
 
 **Where is this in the Management API?** Postbacks do not go to the API. The API manages statuses (`GET/POST/PATCH/DELETE /campaigns/{id}/conversion-statuses`) and returns a per-campaign guide (`GET /campaigns/{id}/postback-guide`).
 
-**What goes into an outgoing postback to the traffic source?** **Postbacks → S2S** rules support `{clickid}`, `{userid}`, `{domain}`, `{status}`, `{payout}`, `{currency}` and `{c.<click parameter>}`.
+**Why did the traffic source not get the conversion?** In **Logs → Postbacks** check that the incoming postback is `accepted` and the outgoing one `Delivered`. No outgoing entry means the status is not selected in an S2S rule; `Failed` shows the HTTP code and the receiver's answer (section 8).
