@@ -4,7 +4,12 @@ require_once __DIR__ . '/../db/db.php';
 
 global $db;
 
-$clickid = $_GET['clickid'] ?? '';
+// Responses echo back caller-supplied values (the clickid); serve them as plain
+// text so a crafted clickid cannot be interpreted as HTML by the browser.
+header('Content-Type: text/plain; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+
+$clickid = (string)($_GET['clickid'] ?? '');
 if ($clickid === '') {
     http_response_code(400);
     $msg = 'No clickid provided in URL parameters';

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bases/ipcountry.php';
 require_once __DIR__ . '/paths.php';
+require_once __DIR__ . '/ssrfguard.php';
 
 final class HttpRequest
 {
@@ -20,6 +21,10 @@ final class HttpRequest
         public bool $captureHeaders = false,
         public bool $failOnHttpError = false,
         public ?int $httpVersion = null,
+        // When true, the target is validated against the SSRF guard and the
+        // connection is pinned to the public IPs it resolved to. Use it for any
+        // request whose URL is influenced by the visitor.
+        public bool $publicOnly = false,
     ) {
         $this->method = strtoupper($this->method);
     }
@@ -134,6 +139,12 @@ final class HttpClient
             CURLOPT_FOLLOWLOCATION => $request->followRedirects,
             CURLOPT_FAILONERROR => $request->failOnHttpError,
         ];
+        if ($request->publicOnly) {
+            // Throws SsrfBlockedException if the URL is not a public http(s)
+            // target; the returned options pin the connection to the validated
+            // IPs and restrict redirects to http(s).
+            $options += gtds_ssrf_curl_options(gtds_ssrf_validate($request->url));
+        }
         if ($request->headers !== []) {
             $options[CURLOPT_HTTPHEADER] = $request->headers;
         }
@@ -239,7 +250,7 @@ function get(string $url): array
     return ['content' => $response->content, 'info' => $response->info, 'error' => $response->error];
 }
 
-function post(string $url, array $postfields): array
+function post(string $url, array $postfields, bool $publicOnly = false): array
 {
     $response = HttpClient::send(new HttpRequest(
         id: 'legacy-post',
@@ -251,6 +262,7 @@ function post(string $url, array $postfields): array
         connectTimeout: 0,
         referer: (string)($_SERVER['REQUEST_URI'] ?? ''),
         httpVersion: CURL_HTTP_VERSION_1_1,
+        publicOnly: $publicOnly,
     ));
     return ['content' => $response->content, 'info' => $response->info, 'error' => $response->error];
 }

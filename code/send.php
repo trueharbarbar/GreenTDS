@@ -21,10 +21,22 @@ if (empty($_POST) || has_conversion_cookies($_POST)) {
 }
 
 $fullpath = '';
+$sendToPublicUrl = false;
 $original_action = (string)($_GET['original_action'] ?? '');
 //if the form action is an absolute URL, send the form data to that URL
 if (str_starts_with($original_action, "http")) {
+    // The target is visitor-supplied, so it must pass the SSRF guard before we
+    // let the server fetch it (no loopback, private networks or metadata).
+    try {
+        gtds_ssrf_validate($original_action);
+    } catch (SsrfBlockedException $e) {
+        add_log('send', 'Blocked form action: ' . $e->getMessage() . ' (' . $original_action . ')');
+        http_response_code(400);
+        echo 'Invalid form action';
+        return;
+    }
     $fullpath = $original_action;
+    $sendToPublicUrl = true;
 } //else, compose the full address to the script
 else {
     $folder = (string)($_GET['folder'] ?? $_POST['folder'] ?? get_cookie('landing'));
@@ -48,7 +60,7 @@ if (DebugMethods::On()){
     $res['error'] = null;
 }
 else{
-    $res = post($fullpath, $_POST);
+    $res = post($fullpath, $_POST, $sendToPublicUrl);
 }
 
 $useUTP = $cloSettings['useUTP'];
@@ -87,14 +99,17 @@ switch ($res["info"]["http_code"]) {
         }
         break;
     default:
-        echo $fullpath."<br/>";
-        var_dump($res["content"]);
-        echo '<br/>';
-        var_dump($res["error"]);
-        echo '<br/>';
-        var_dump($res["info"]);
-        echo '<br/>';
-        var_dump($_POST);
+        // Do not leak the upstream response, internal paths or cURL internals
+        // to the visitor; record the detail server-side instead.
+        add_log('send', sprintf(
+            'Unexpected upstream response for clickid %s: http_code=%s error=%s url=%s',
+            $clickid,
+            (string)($res['info']['http_code'] ?? ''),
+            (string)($res['error'] ?? ''),
+            $fullpath
+        ));
+        http_response_code(502);
+        echo 'The form could not be submitted. Please try again later.';
         exit();
 }
 

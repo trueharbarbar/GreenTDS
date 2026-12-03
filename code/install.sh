@@ -722,11 +722,23 @@ server {
 
     client_max_body_size 100M;
 
+    # Security headers. These are kept intentionally conservative: the tracker
+    # serves arbitrary third-party landing content and supports framing, so no
+    # Content-Security-Policy or X-Frame-Options is forced site-wide here.
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
     location ^~ /.well-known/acme-challenge/ {
         allow all;
     }
 
     location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    # Bundled PHP libraries are includes only and must never be requested directly.
+    location ~* /vendor/ {
         deny all;
     }
 

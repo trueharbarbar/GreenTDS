@@ -86,19 +86,26 @@ class ThankyouTemplate
     public function processMacros()
     {
         $thankyou = $this->pageContent;
+        // These values come straight from the request and are written into an
+        // HTML page, so escape them to prevent reflected XSS.
         if (isset($_REQUEST['clickid'])) {
-            $thankyou = str_replace('{CLICKID}', $_REQUEST['clickid'], $thankyou);
+            $thankyou = str_replace('{CLICKID}', self::escape($_REQUEST['clickid']), $thankyou);
         }
         if (isset($_REQUEST['userid'])) {
-            $thankyou = str_replace('{USERID}', $_REQUEST['userid'], $thankyou);
+            $thankyou = str_replace('{USERID}', self::escape($_REQUEST['userid']), $thankyou);
         }
         if (isset($_GET['name'])) {
-            $thankyou = str_replace('{NAME}', $_GET['name'], $thankyou);
+            $thankyou = str_replace('{NAME}', self::escape($_GET['name']), $thankyou);
         }
         if (isset($_GET['phone'])) {
-            $thankyou = str_replace('{PHONE}', $_GET['phone'], $thankyou);
+            $thankyou = str_replace('{PHONE}', self::escape($_GET['phone']), $thankyou);
         }
         $this->pageContent = $thankyou;
+    }
+
+    private static function escape($value): string
+    {
+        return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     private function cacheTemplate($template_content)
@@ -114,12 +121,14 @@ class ThankyouTemplate
         }
         if (!isset($pixel_event)) {
             $pixel_event = 'Lead';
-            if (isset($_REQUEST['pixelevent'])) {
+            if (isset($_REQUEST['pixelevent']) && preg_match('/^[A-Za-z0-9_]{1,40}$/', (string)$_REQUEST['pixelevent']) === 1) {
                 $pixel_event = $_REQUEST['pixelevent'];
             }
         }
-        if (isset($_REQUEST[$pixel_sub])) {
-            $pixel_code = '<img height="1" width="1" src="https://www.facebook.com/tr?id=' . $_REQUEST[$pixel_sub] . '&ev=' . $pixel_event . '&noscript=1">';
+        // A Facebook pixel id is numeric; reject anything else so the value
+        // cannot break out of the src attribute (reflected XSS).
+        if (isset($_REQUEST[$pixel_sub]) && preg_match('/^[0-9]{1,20}$/', (string)$_REQUEST[$pixel_sub]) === 1) {
+            $pixel_code = '<img height="1" width="1" src="https://www.facebook.com/tr?id=' . $_REQUEST[$pixel_sub] . '&ev=' . rawurlencode($pixel_event) . '&noscript=1">';
         }
         if (isset($pixel_code)) {
             include_once __DIR__ . '/htmlinject.php';
