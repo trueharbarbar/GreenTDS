@@ -91,7 +91,7 @@ class SsrfGuardTest extends TestCase
         $options = gtds_ssrf_curl_options(['host' => 'example.test', 'port' => 443, 'ips' => ['8.8.8.8', '1.1.1.1']]);
         $this->assertSame(CURLPROTO_HTTP | CURLPROTO_HTTPS, $options[CURLOPT_PROTOCOLS]);
         $this->assertSame(CURLPROTO_HTTP | CURLPROTO_HTTPS, $options[CURLOPT_REDIR_PROTOCOLS]);
-        $this->assertContains('example.test:443:8.8.8.8', $options[CURLOPT_RESOLVE]);
-        $this->assertContains('example.test:443:1.1.1.1', $options[CURLOPT_RESOLVE]);
+        // All addresses belong to ONE comma-joined entry for the host:port.
+        $this->assertSame(['example.test:443:8.8.8.8,1.1.1.1'], $options[CURLOPT_RESOLVE]);
     }
 }

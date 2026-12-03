@@ -135,17 +135,24 @@ function gtds_ssrf_validate(string $url): array
  */
 function gtds_ssrf_curl_options(array $resolved): array
 {
-    $pins = [];
-    foreach ($resolved['ips'] as $ip) {
-        $pins[] = $resolved['host'] . ':' . $resolved['port'] . ':' . trim($ip, '[]');
-    }
-
     $options = [
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     ];
-    if ($pins !== []) {
-        $options[CURLOPT_RESOLVE] = $pins;
+
+    $addresses = [];
+    foreach ($resolved['ips'] as $ip) {
+        $addresses[] = trim($ip, '[]');
+    }
+    if ($addresses !== []) {
+        // All validated addresses must go into ONE entry for this host:port,
+        // comma-separated. cURL keeps a single cache entry per host:port, so
+        // separate entries would leave only the last address (e.g. an IPv6 on a
+        // host with broken IPv6 routing) and hang. With every address present,
+        // cURL's Happy Eyeballs picks whichever family actually connects.
+        $options[CURLOPT_RESOLVE] = [
+            $resolved['host'] . ':' . $resolved['port'] . ':' . implode(',', $addresses),
+        ];
     }
     return $options;
 }
