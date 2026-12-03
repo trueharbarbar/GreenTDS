@@ -130,6 +130,10 @@ curl -H "Authorization: Bearer $TOKEN" $GTDS/auth/token      # что это з�
 | `PATCH /campaigns/{id}` | переименовать и/или изменить настройки |
 | `DELETE /campaigns/{id}` | удалить вместе с кликами и конверсиями |
 | `POST /campaigns/{id}/clone` | клонировать (`name`); клон получает новый alias и новый API-ключ, домены не копируются |
+| `GET /campaigns/{id}/conversion-statuses` | каталог статусов конверсий: aliases, `per_click`, правило повтора |
+| `POST /campaigns/{id}/conversion-statuses` | добавить статус (`name`, `aliases`, `per_click`, `repeat`) |
+| `PATCH /campaigns/{id}/conversion-statuses/{status}` | изменить `aliases`, `per_click`, `repeat` (имя не меняется) |
+| `DELETE /campaigns/{id}/conversion-statuses/{status}` | удалить свой статус |
 | `GET /campaigns/{id}/conversion-statuses/{status}/usage` | где используется статус конверсии |
 
 ### Как работает изменение настроек

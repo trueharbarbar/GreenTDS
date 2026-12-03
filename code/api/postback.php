@@ -78,7 +78,7 @@ $result = $service->record(
 $statusCode = match ($result['code'] ?? '') {
     'accepted' => 200,
     'click_not_found' => 404,
-    'duplicate_tid', 'duplicate_status', 'duplicate_conversion', 'tid_required' => 409,
+    'duplicate_tid', 'duplicate_status', 'duplicate_conversion', 'tid_required', 'status_limit' => 409,
     'unknown_status', 'invalid_payout', 'invalid_currency', 'currency_error' => 422,
     default => 400,
 };

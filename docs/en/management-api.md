@@ -130,6 +130,10 @@ curl -H "Authorization: Bearer $TOKEN" $GTDS/auth/token      # which token this 
 | `PATCH /campaigns/{id}` | rename and/or change settings |
 | `DELETE /campaigns/{id}` | delete together with its clicks and conversions |
 | `POST /campaigns/{id}/clone` | clone (`name`); the clone gets a new alias and a new API key, domains are not copied |
+| `GET /campaigns/{id}/conversion-statuses` | conversion status catalog: aliases, `per_click`, repeat rule |
+| `POST /campaigns/{id}/conversion-statuses` | add a status (`name`, `aliases`, `per_click`, `repeat`) |
+| `PATCH /campaigns/{id}/conversion-statuses/{status}` | change `aliases`, `per_click`, `repeat` (the name is immutable) |
+| `DELETE /campaigns/{id}/conversion-statuses/{status}` | delete a custom status |
 | `GET /campaigns/{id}/conversion-statuses/{status}/usage` | where a conversion status is used |
 
 ### How settings updates work

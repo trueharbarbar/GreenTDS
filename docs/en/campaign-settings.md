@@ -73,7 +73,7 @@ The **Misc** section contains **Uniqueness counting**, its identifier method and
 
 ## Conversions
 
-This section contains the campaign status catalog, transaction-ID deduplication, the comma-separated transaction ID parameter names accepted from different affiliate programs, successful-form conversion settings, and the optional website helper. See [Conversions and Postbacks](postbacks.md).
+This section contains the campaign status catalog (each status has aliases, **Per click** — how many conversions one click may have — and an optional **Repeat of** rule, for example Dep2 for the second deposit), transaction-ID deduplication, the comma-separated transaction ID parameter names accepted from different affiliate programs, successful-form conversion settings, and the optional website helper. See [Conversions and Postbacks](postbacks.md).
 
 ## Postbacks
 

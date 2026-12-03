@@ -187,6 +187,14 @@ final class RepeatConversionTest extends TestCase
         $this->assertSame(['Reg', 'Lead', 'Dep'], array_column($this->db->fetchConversions('c1'), 'status'));
     }
 
+    public function testStatusLimitIsAConflictForIncomingPostbacks(): void
+    {
+        $this->assertMatchesRegularExpression(
+            "/'status_limit'[^\\n]*=> 409/",
+            (string)file_get_contents(__DIR__ . '/../../code/api/postback.php')
+        );
+    }
+
     public function testUnlimitedStatusAcceptsRepeatsWithoutPayout(): void
     {
         $this->db->seedClicks([['clickid' => 'c1', 'userid' => 'u1', 'flow' => 'Flow 1']]);
