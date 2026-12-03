@@ -47,7 +47,8 @@ final class CampaignController
     /** @param array<string, string> $params */
     public function show(Request $request, array $params): JsonResponse
     {
-        return JsonResponse::ok($this->campaigns->require((int)$params['id']));
+        $id = (int)$params['id'];
+        return JsonResponse::ok($this->campaigns->require($id), ['postbackGuide' => "/campaigns/{$id}/postback-guide"]);
     }
 
     public function create(Request $request): JsonResponse
@@ -151,7 +152,7 @@ final class CampaignController
         return JsonResponse::ok(array_map(
             self::presentStatus(...),
             $this->readStatusCatalog($id)
-        ));
+        ), ['postbackGuide' => "/campaigns/{$id}/postback-guide"]);
     }
 
     /**
@@ -261,6 +262,114 @@ final class CampaignController
         array_splice($catalog, $index, 1);
         $this->applySettings($id, ['conversions' => ['statuses' => $catalog]]);
         return JsonResponse::noContent();
+    }
+
+    /**
+     * Everything an affiliate manager or an agent needs to connect a partner to this
+     * campaign: where to send postbacks, which parameters and statuses are accepted,
+     * ready URLs per status and what every response code means.
+     *
+     * @param array<string, string> $params
+     */
+    public function postbackGuide(Request $request, array $params): JsonResponse
+    {
+        $id = (int)$params['id'];
+        $campaign = $this->campaigns->require($id);
+        $settings = is_array($campaign['settings'] ?? null) ? $campaign['settings'] : [];
+        $conversions = \ConversionSettings::fromArray(is_array($settings['conversions'] ?? null) ? $settings['conversions'] : []);
+        $pbkeyRequired = !empty($settings['postback']['pbkey']['enabled']);
+
+        $scheme = $request->isSecure() ? 'https' : 'http';
+        $hosts = array_values(array_filter(array_map('strval', (array)($settings['domains'] ?? []))));
+        if ($hosts === []) {
+            $hosts = [$request->host()];
+        }
+        $base = $scheme . '://' . $hosts[0];
+        $tidParameter = $conversions->transactionIdParameters[0] ?? 'tid';
+        $key = $pbkeyRequired ? '&pbkey=<key>' : '';
+        $url = static fn(string $status, bool $paid): string => $base . '/api/postback.php?clickid={clickid_macro}&status=' . str_replace(['%7B', '%7D'], ['{', '}'], rawurlencode($status))
+            . ($paid ? '&payout={payout_macro}&currency=USD&' . $tidParameter . '={transaction_id_macro}' : '') . $key;
+
+        $statuses = [];
+        foreach ($conversions->statuses as $status) {
+            $incoming = $status->aliases[0] ?? strtolower($status->name);
+            $row = [
+                'name' => $status->name,
+                'send' => array_values(array_unique(array_merge([$status->name], $status->aliases))),
+                'per_click' => $status->perClick,
+                'repeat' => $status->repeat,
+                'exampleUrl' => $url($incoming, !in_array($status->name, ['Reject', 'Trash'], true)),
+            ];
+            if ($status->repeat !== null) {
+                $row['exampleUrl'] = null;
+                $row['note'] = "Assigned automatically to conversion #{$status->repeat['number']}"
+                    . ($status->repeat['and_later'] ? ' and later' : '')
+                    . " of {$status->repeat['of']} on the same click. Keep sending the {$status->repeat['of']} status; do not send this one.";
+            }
+            $statuses[] = $row;
+        }
+
+        $resolves = static fn(string $value): ?string => $conversions->resolveStatus($value);
+        $shortUrls = [];
+        if ($resolves('reg') !== null) {
+            $shortUrls[] = [
+                'url' => $base . '/join?ref={clickid_macro}' . $key,
+                'status' => $resolves('reg'),
+                'note' => 'Fixed status: always records reg with payout 0. Any status= is ignored.',
+            ];
+        }
+        if ($resolves('dep') !== null) {
+            $redep = $resolves('redep');
+            $shortUrls[] = [
+                'url' => $base . '/fund?ref={clickid_macro}&sum={payout_macro}&order={transaction_id_macro}' . $key,
+                'status' => $resolves('dep'),
+                'note' => 'Fixed status: records dep (USD); order is the transaction ID. Any status= is ignored.'
+                    . ($redep !== null && $redep !== $resolves('dep') ? " Repeat deposits of a click go to {$redep}." : ''),
+            ];
+        }
+
+        return JsonResponse::ok([
+            'summary' => 'One click = one clickid. Pass {clickid} to the partner in the offer link, '
+                . 'the partner sends it back in a postback with a status. Any status from this campaign catalog '
+                . '(name or alias) is accepted at /api/postback.php; /join and /fund are shortcuts with a fixed status.',
+            'trackerHosts' => $hosts,
+            'offerLink' => [
+                'macro' => '{clickid}',
+                'example' => 'https://offer.example/?sub1={clickid}',
+                'note' => 'Put {clickid} into the partner parameter that the partner returns in its postback (sub1, subid, aff_sub, click_id...).',
+            ],
+            'postbackUrl' => $url('{status_macro}', true),
+            'methods' => ['GET', 'POST (form)'],
+            'parameters' => [
+                ['name' => 'clickid', 'required' => true, 'description' => 'The {clickid} the tracker put into the offer link (the partner macro that returns it).'],
+                ['name' => 'status', 'required' => true, 'description' => 'Status name or alias from "statuses" below, case-insensitive. Unknown values are rejected.'],
+                ['name' => 'payout', 'required' => false, 'description' => 'Amount of this conversion, non-negative number. Default 0.'],
+                ['name' => 'currency', 'required' => false, 'description' => 'Three-letter code, converted to USD. Default USD.'],
+                ['name' => implode(' | ', $conversions->transactionIdParameters), 'required' => false, 'description' => 'Transaction ID: the same value is accepted only once. Required for a paid repeat of a status while deduplication is on.'],
+                ['name' => 'pbkey', 'required' => $pbkeyRequired, 'description' => $pbkeyRequired ? 'Postback key from campaign settings (postback.pbkey.keys).' : 'Not required: key protection is off.'],
+            ],
+            'statuses' => $statuses,
+            'perClickModes' => [
+                'once' => 'One conversion of the status per click; any repeat answers 409 status_limit.',
+                'paid_repeats' => 'A repeat needs payout > 0 and a new transaction ID (default).',
+                'unlimited' => 'Every postback is recorded, even without payout (deposit attempts).',
+            ],
+            'shortUrls' => $shortUrls,
+            'responses' => [
+                ['http' => 200, 'code' => 'accepted', 'meaning' => 'Recorded. "status" in the answer is the status it was recorded with (Dep2 for a 2nd Dep).'],
+                ['http' => 404, 'code' => 'click_not_found', 'meaning' => 'No such clickid: wrong partner macro or a test postback without a real click.'],
+                ['http' => 422, 'code' => 'unknown_status', 'meaning' => 'Status is not in the catalog: add it or an alias (POST /campaigns/{id}/conversion-statuses).'],
+                ['http' => 409, 'code' => 'duplicate_tid', 'meaning' => 'This transaction ID was already recorded.'],
+                ['http' => 409, 'code' => 'duplicate_status', 'meaning' => 'The click already has this status and the repeat has no payout.'],
+                ['http' => 409, 'code' => 'tid_required', 'meaning' => 'A paid repeat needs a new transaction ID.'],
+                ['http' => 409, 'code' => 'status_limit', 'meaning' => 'The status is "once" per click.'],
+                ['http' => 422, 'code' => 'invalid_payout / invalid_currency', 'meaning' => 'Payout must be a number, currency a three-letter code.'],
+                ['http' => 403, 'code' => 'invalid_pbkey', 'meaning' => 'Wrong or missing pbkey (shown as 404 unless debug mode is on).'],
+            ],
+            'outgoingPostbackMacros' => ['{clickid}', '{userid}', '{domain}', '{status}', '{payout}', '{currency}', '{c.<click parameter>}'],
+            'test' => 'Make a real click through the campaign, take its clickid from the click log (GET /campaigns/{id}/clicks) and open the postback URL with it. Partner "test postbacks" carry no real clickid and answer click_not_found.',
+            'docs' => 'docs/ru/postback-guide.md (docs/en/postback-guide.md)',
+        ]);
     }
 
     /** @return list<array{name:string,aliases:list<string>,repeat?:array}> */

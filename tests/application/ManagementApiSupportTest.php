@@ -145,7 +145,7 @@ class ManagementApiSupportTest extends TestCase
         $reference = \GreenTds\ManagementApi\Docs\Reference::build($specification, 'https://tracker.example.com/api/v1');
 
         $operations = array_merge(...array_values($reference));
-        $this->assertCount(58, $operations);
+        $this->assertCount(59, $operations);
         foreach ($operations as $operation) {
             $call = $operation['method'] . ' ' . $operation['path'];
             $this->assertNotSame('', $operation['summary'], $call);

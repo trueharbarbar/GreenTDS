@@ -244,6 +244,18 @@ class ManagementApiHttpTest extends TestCase
         $this->assertSame(422, $this->call('PATCH', "{$base}/Dep2", ['name' => 'Other'], self::$adminToken)['status']);
         $this->assertSame(422, $this->call('PATCH', "{$base}/Lead", ['repeat' => ['of' => 'Dep', 'number' => 5]], self::$adminToken)['status']);
 
+        $guide = $this->call('GET', "/campaigns/{$id}/postback-guide", null, self::$readOnlyToken);
+        $this->assertSame(200, $guide['status'], $guide['body']);
+        $guide = $guide['json']['data'];
+        $this->assertStringContainsString('/api/postback.php?clickid={clickid_macro}&status={status_macro}', $guide['postbackUrl']);
+        $byName = array_column($guide['statuses'], null, 'name');
+        $this->assertStringContainsString('status=dep&', $byName['Dep']['exampleUrl']);
+        $this->assertNull($byName['Dep2']['exampleUrl'], 'repeat statuses are assigned, never sent');
+        $this->assertStringContainsString('Keep sending the Dep status', $byName['Dep2']['note']);
+        $this->assertSame('unlimited', $byName['DepAttempt']['per_click']);
+        $this->assertContains('unknown_status', array_column($guide['responses'], 'code'));
+        $this->assertSame(['/fund'], array_map(static fn(array $short): string => (string)parse_url($short['url'], PHP_URL_PATH), $guide['shortUrls']), 'only dep exists here, so only /fund is offered');
+
         $settings = $this->call('GET', "/campaigns/{$id}", null, self::$adminToken)['json']['data']['settings'];
         $names = array_column($settings['conversions']['statuses'], 'name');
         $this->assertSame(['Lead', 'Purchase', 'Reject', 'Trash', 'Dep', 'Dep2', 'Dep3Plus', 'DepAttempt'], $names);

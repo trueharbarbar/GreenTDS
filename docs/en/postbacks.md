@@ -1,5 +1,7 @@
 # Conversions and Postbacks
 
+> Short and in plain words, with URL examples: [Connecting an affiliate network](postback-guide.md).
+
 ## Campaign Status Catalog
 
 The **Conversions** section in Campaign settings contains the campaign-wide status catalog. Every row has:

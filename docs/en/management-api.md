@@ -1,5 +1,7 @@
 # Management API
 
+> Affiliate postbacks do not go to the Management API but to the tracker itself (`/api/postback.php`). Per-campaign guide: `GET /campaigns/{id}/postback-guide`; plain-language guide: [Connecting an affiliate network](postback-guide.md).
+
 The Management API is a separate module (`code/api/v1/`) for controlling the tracker remotely: everything the admin panel does is available over HTTP. Campaigns, statistics with arbitrary filters, click logs, settings, landing files, backups and database maintenance.
 
 The module does not duplicate tracker logic: campaign settings go through the same normalisers and validators as the admin panel editor, and reports are built by the same code as the statistics page.

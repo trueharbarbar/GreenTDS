@@ -20,6 +20,7 @@ This is the main product, admin, and runtime documentation for GreenTDS.
 - [Scripts](scripts.md)
 - [Events](events.md)
 - [Postbacks](postbacks.md)
+- [Connecting an affiliate network: postbacks in plain words](postback-guide.md)
 - [Statistics](statistics.md)
 - [Clicks and Views](clicks-and-views.md)
 - [API and Endpoints](api-and-endpoints.md)

@@ -13,6 +13,7 @@
 - Коды: `200`/`201` успех, `204` успех без тела, `400` некорректный запрос, `401` нет действующего токена, `403` нет права / адрес не разрешён / не HTTPS, `404` не найдено, `409` конфликт, `413` слишком большой запрос, `422` ошибка в данных (поле названо в `details.field`), `429` превышен лимит (см. `Retry-After`).
 - Периоды: `from` и `to` (включительно) принимают `ГГГГ-ММ-ДД`, дату-время ISO 8601 или Unix-время; `timezone` — название часового пояса IANA. Без них берётся сегодняшний день.
 - Фильтры: `{"condition": "AND"|"OR", "rules": [{"field", "operator", "value"}]}`, операторы `=`, `!=`, `in`, `not_in`, `is_null`, `is_not_null`. Любой параметр URL, пришедший с кликом, доступен как `param.<имя>`. В `GET`-вызовах объект передаётся JSON-строкой в параметре `filters`.
+- **Постбэки партнёрок идут не в этот API**, а в сам трекер: `https://<домен трекера>/api/postback.php?clickid=...&status=...`. Готовые адреса для каждого статуса кампании, параметры и значения кодов ответа отдаёт `GET /campaigns/{id}/postback-guide`; простым языком — в [инструкции по постбэкам](postback-guide.md).
 - Настройки кампании (`PATCH /campaigns/{id}`): объекты объединяются по ключам, массивы заменяются целиком.
 - Фильтры потоков и Safe Page внутри настроек кампании записываются в формате редактора кампании: `{"condition": "AND"|"OR", "rules": [{"id", "field", "type": "string", "input": "text", "operator", "value"}], "valid": true}`. Идентификаторы правил: `os`, `osver`, `device`, `bot`, `brand`, `model`, `client`, `clientver`, `country`, `lang`, `useragent`, `isp`, `referer`, `domain`, `host`, `vpntor`, `ipbase`, `urlparam`, `uniqueness`. Операторы: `in`, `not_in`, `contains`, `not_contains`, `equal`, `not_equal`, `less_or_equal`, `greater_or_equal`; для `urlparam` — `param_in`, `param_not_in`, `param_exists`, `param_not_exists` со значением `"value": ["<параметр>", "<значения через запятую>"]`. Потоки перебираются сверху вниз: посетителя получает первый, чьи фильтры совпали; поток без фильтров подходит всем. Запрос, подпавший под фильтры Safe Page, получает Safe Page.
 
@@ -44,6 +45,7 @@ export TOKEN=gtds_...
 | [`PATCH /campaigns/{id}`](#patch-campaigns-id) | Переименовать кампанию и/или изменить её настройки | `campaigns:write` |
 | [`DELETE /campaigns/{id}`](#delete-campaigns-id) | Удалить кампанию вместе с её кликами и конверсиями | `campaigns:write` |
 | [`POST /campaigns/{id}/clone`](#post-campaigns-id-clone) | Клонировать кампанию | `campaigns:write` |
+| [`GET /campaigns/{id}/postback-guide`](#get-campaigns-id-postback-guide) | Как слать постбэки в кампанию: адреса, параметры, статусы, коды ответов | `campaigns:read` |
 | [`GET /campaigns/{id}/conversion-statuses`](#get-campaigns-id-conversion-statuses) | Каталог статусов конверсий кампании | `campaigns:read` |
 | [`POST /campaigns/{id}/conversion-statuses`](#post-campaigns-id-conversion-statuses) | Добавить свой статус конверсии | `campaigns:write` |
 | [`PATCH /campaigns/{id}/conversion-statuses/{status}`](#patch-campaigns-id-conversion-statuses-status) | Изменить aliases и/или правило повтора статуса | `campaigns:write` |
@@ -820,6 +822,141 @@ curl -X POST "$BASE/campaigns/5/clone" \
             },
             "…": "scripts, events, conversions, statistics — see GET /campaigns/{id} on your installation"
         }
+    }
+}
+```
+
+<a id="get-campaigns-id-postback-guide"></a>
+
+### `GET /campaigns/{id}/postback-guide`
+
+Как слать постбэки в кампанию: адреса, параметры, статусы, коды ответов.
+
+**Право:** `campaigns:read`
+
+Начинайте отсюда перед подключением партнёрки. Постбэки идут не в этот API, а в сам трекер (`/api/postback.php`). Ответ содержит адрес постбэка, готовый адрес для каждого статуса (статусы повтора ставятся сами, адреса у них нет), короткие адреса `/join` и `/fund` с их фиксированными статусами и значение каждого кода ответа. Заглушки `{..._macro}` заменяются макросами партнёрки.
+
+| Параметр | Где | Тип | Описание |
+|---|---|---|---|
+| `id` | путь | integer | Обязательный. Идентификатор кампании. |
+
+**Запрос**
+
+```bash
+curl "$BASE/campaigns/5/postback-guide" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Ответ `200`**
+
+```json
+{
+    "data": {
+        "summary": "One click = one clickid. Pass {clickid} to the partner in the offer link, the partner sends it back in a postback with a status. Any status from this campaign catalog (name or alias) is accepted at /api/postback.php; /join and /fund are shortcuts with a fixed status.",
+        "trackerHosts": [
+            "tracker.example.com"
+        ],
+        "offerLink": {
+            "macro": "{clickid}",
+            "example": "https://offer.example/?sub1={clickid}",
+            "note": "Put {clickid} into the partner parameter that the partner returns in its postback (sub1, subid, aff_sub, click_id...)."
+        },
+        "postbackUrl": "https://tracker.example.com/api/postback.php?clickid={clickid_macro}&status={status_macro}&payout={payout_macro}&currency=USD&tid={transaction_id_macro}",
+        "methods": [
+            "GET",
+            "POST (form)"
+        ],
+        "parameters": [
+            {
+                "name": "clickid",
+                "required": true,
+                "description": "The {clickid} the tracker put into the offer link (the partner macro that returns it)."
+            },
+            {
+                "name": "status",
+                "required": true,
+                "description": "Status name or alias from \"statuses\" below, case-insensitive. Unknown values are rejected."
+            }
+        ],
+        "statuses": [
+            {
+                "name": "Lead",
+                "send": [
+                    "Lead",
+                    "lead",
+                    "pending",
+                    "hold",
+                    "reg"
+                ],
+                "per_click": "paid_repeats",
+                "repeat": null,
+                "exampleUrl": "https://tracker.example.com/api/postback.php?clickid={clickid_macro}&status=lead&payout={payout_macro}&currency=USD&tid={transaction_id_macro}"
+            },
+            {
+                "name": "DepAttempt",
+                "send": [
+                    "DepAttempt",
+                    "dep_attempt"
+                ],
+                "per_click": "unlimited",
+                "repeat": null,
+                "exampleUrl": "https://tracker.example.com/api/postback.php?clickid={clickid_macro}&status=dep_attempt&payout={payout_macro}&currency=USD&tid={transaction_id_macro}"
+            },
+            {
+                "name": "Dep2",
+                "send": [
+                    "Dep2"
+                ],
+                "per_click": "paid_repeats",
+                "repeat": {
+                    "of": "Purchase",
+                    "number": 2,
+                    "and_later": false
+                },
+                "exampleUrl": null,
+                "note": "Assigned automatically to conversion #2 of Purchase on the same click. Keep sending the Purchase status; do not send this one."
+            }
+        ],
+        "perClickModes": {
+            "once": "One conversion of the status per click; any repeat answers 409 status_limit.",
+            "paid_repeats": "A repeat needs payout > 0 and a new transaction ID (default).",
+            "unlimited": "Every postback is recorded, even without payout (deposit attempts)."
+        },
+        "shortUrls": [
+            {
+                "url": "https://tracker.example.com/join?ref={clickid_macro}",
+                "status": "Lead",
+                "note": "Fixed status: always records reg with payout 0. Any status= is ignored."
+            },
+            {
+                "url": "https://tracker.example.com/fund?ref={clickid_macro}&sum={payout_macro}&order={transaction_id_macro}",
+                "status": "Purchase",
+                "note": "Fixed status: records dep (USD); order is the transaction ID. Any status= is ignored. Repeat deposits of a click go to Redeposit."
+            }
+        ],
+        "responses": [
+            {
+                "http": 200,
+                "code": "accepted",
+                "meaning": "Recorded. \"status\" in the answer is the status it was recorded with (Dep2 for a 2nd Dep)."
+            },
+            {
+                "http": 422,
+                "code": "unknown_status",
+                "meaning": "Status is not in the catalog: add it or an alias (POST /campaigns/{id}/conversion-statuses)."
+            }
+        ],
+        "outgoingPostbackMacros": [
+            "{clickid}",
+            "{userid}",
+            "{domain}",
+            "{status}",
+            "{payout}",
+            "{currency}",
+            "{c.<click parameter>}"
+        ],
+        "test": "Make a real click through the campaign, take its clickid from the click log (GET /campaigns/{id}/clicks) and open the postback URL with it. Partner \"test postbacks\" carry no real clickid and answer click_not_found.",
+        "docs": "docs/ru/postback-guide.md (docs/en/postback-guide.md)"
     }
 }
 ```
