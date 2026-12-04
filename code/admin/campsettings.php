@@ -1153,6 +1153,7 @@ global $c, $db, $campId;
                     <span>Internal status</span>
                     <span>Incoming aliases</span>
                     <span class="conversion-status-repeat-heading"><i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="How many conversions of this status one click may have. Once: any repeat is rejected. Paid repeats: a repeat needs a payout and a new transaction ID. Unlimited: every postback is recorded, even without payout; a used transaction ID is still rejected." data-tooltip="How many conversions of this status one click may have. Once: any repeat is rejected. Paid repeats: a repeat needs a payout and a new transaction ID. Unlimited: every postback is recorded, even without payout; a used transaction ID is still rejected."></i> Per click</span>
+                    <span class="conversion-status-repeat-heading"><i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Revenue: payout of this status is added to revenue. Click status: the status becomes the click's status. Turn both off for deposit attempts and other informational events. Every status is counted on its own in statistics." data-tooltip="Revenue: payout of this status is added to revenue. Click status: the status becomes the click's status. Turn both off for deposit attempts and other informational events. Every status is counted on its own in statistics."></i> Counts as</span>
                     <span class="conversion-status-repeat-heading"><i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Optional. The Nth conversion of the chosen base status on the same click gets this status instead, for example Dep2 = 2nd Dep. With “and later” it also covers every later conversion that has no own status." data-tooltip="Optional. The Nth conversion of the chosen base status on the same click gets this status instead, for example Dep2 = 2nd Dep. With “and later” it also covers every later conversion that has no own status."></i> Repeat of</span>
                     <span></span>
                 </div>
@@ -1173,6 +1174,12 @@ global $c, $db, $campId;
                             <option value="<?= $perClickValue ?>" <?= $conversionStatus->perClick === $perClickValue ? 'selected' : '' ?>><?= $perClickLabel ?></option>
                             <?php } ?>
                         </select>
+                        <div class="conversion-status-flags">
+                            <label title="Payout of this status counts as revenue. Turn off for deposit attempts and other informational events."><input type="checkbox" class="form-check-input conversion-status-revenue" data-flag="revenue" <?= $conversionStatus->revenue ? 'checked' : '' ?>> Revenue</label>
+                            <label title="The status becomes the click's status. Turn off for informational events: they are recorded and counted but leave the click's status as it was."><input type="checkbox" class="form-check-input conversion-status-sets" data-flag="sets_click_status" <?= $conversionStatus->setsClickStatus ? 'checked' : '' ?>> Click status</label>
+                            <input type="hidden" class="conversion-status-flag-value" data-flag-value="revenue" name="conversions.statuses[<?= $statusIndex ?>][revenue]" value="<?= $conversionStatus->revenue ? 'true' : 'false' ?>">
+                            <input type="hidden" class="conversion-status-flag-value" data-flag-value="sets_click_status" name="conversions.statuses[<?= $statusIndex ?>][sets_click_status]" value="<?= $conversionStatus->setsClickStatus ? 'true' : 'false' ?>">
+                        </div>
                         <?php $statusRepeat = $conversionStatus->repeat; ?>
                         <div class="conversion-status-repeat" data-status-repeat data-repeat-of="<?= htmlspecialchars((string)($statusRepeat['of'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
                             <?php if (!$conversionStatus->isBuiltIn()) { ?>

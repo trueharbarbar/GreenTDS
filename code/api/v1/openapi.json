@@ -1329,7 +1329,9 @@
                       ],
                       "builtIn": true,
                       "repeat": null,
-                      "per_click": "paid_repeats"
+                      "per_click": "paid_repeats",
+                      "revenue": true,
+                      "sets_click_status": true
                     },
                     {
                       "name": "Dep",
@@ -1339,7 +1341,9 @@
                       ],
                       "builtIn": false,
                       "repeat": null,
-                      "per_click": "paid_repeats"
+                      "per_click": "paid_repeats",
+                      "revenue": true,
+                      "sets_click_status": true
                     },
                     {
                       "name": "Dep2",
@@ -1352,7 +1356,9 @@
                         "number": 2,
                         "and_later": false
                       },
-                      "per_click": "paid_repeats"
+                      "per_click": "paid_repeats",
+                      "revenue": true,
+                      "sets_click_status": true
                     },
                     {
                       "name": "Dep3Plus",
@@ -1363,7 +1369,9 @@
                         "number": 3,
                         "and_later": true
                       },
-                      "per_click": "paid_repeats"
+                      "per_click": "paid_repeats",
+                      "revenue": true,
+                      "sets_click_status": true
                     },
                     {
                       "name": "DepAttempt",
@@ -1372,7 +1380,9 @@
                       ],
                       "builtIn": false,
                       "repeat": null,
-                      "per_click": "unlimited"
+                      "per_click": "unlimited",
+                      "revenue": false,
+                      "sets_click_status": false
                     }
                   ]
                 }
@@ -1461,6 +1471,16 @@
                     ],
                     "default": "paid_repeats",
                     "description": "Conversions of this status per click: once — any repeat is rejected (status_limit); paid_repeats — a repeat needs a payout and a new transaction ID; unlimited — every postback is recorded, even without payout (a used transaction ID is still rejected)."
+                  },
+                  "revenue": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Payout of this status counts as revenue. Turn off for informational events such as deposit attempts; past statistics follow the setting."
+                  },
+                  "sets_click_status": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "The status becomes the click's status (funnel stage). Turn off for informational events; they are recorded and counted but leave the click's status as it was."
                   }
                 }
               },
@@ -1508,7 +1528,9 @@
                       "number": 2,
                       "and_later": false
                     },
-                    "per_click": "paid_repeats"
+                    "per_click": "paid_repeats",
+                    "revenue": true,
+                    "sets_click_status": true
                   }
                 }
               }
@@ -1592,6 +1614,16 @@
                     ],
                     "default": "paid_repeats",
                     "description": "Conversions of this status per click: once — any repeat is rejected (status_limit); paid_repeats — a repeat needs a payout and a new transaction ID; unlimited — every postback is recorded, even without payout (a used transaction ID is still rejected)."
+                  },
+                  "revenue": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Payout of this status counts as revenue. Turn off for informational events such as deposit attempts; past statistics follow the setting."
+                  },
+                  "sets_click_status": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "The status becomes the click's status (funnel stage). Turn off for informational events; they are recorded and counted but leave the click's status as it was."
                   }
                 }
               },
@@ -1639,7 +1671,9 @@
                       "number": 2,
                       "and_later": false
                     },
-                    "per_click": "paid_repeats"
+                    "per_click": "paid_repeats",
+                    "revenue": true,
+                    "sets_click_status": true
                   }
                 }
               }
@@ -7071,7 +7105,8 @@
                         "current",
                         "count",
                         "unique",
-                        "nth"
+                        "nth",
+                        "payout"
                       ]
                     },
                     "occurrence": {
@@ -7234,7 +7269,8 @@
                         "current",
                         "count",
                         "unique",
-                        "nth"
+                        "nth",
+                        "payout"
                       ]
                     },
                     "occurrence": {
@@ -7521,7 +7557,9 @@
           "aliases",
           "builtIn",
           "repeat",
-          "per_click"
+          "per_click",
+          "revenue",
+          "sets_click_status"
         ],
         "properties": {
           "name": {
@@ -7551,6 +7589,16 @@
             ],
             "default": "paid_repeats",
             "description": "Conversions of this status per click: once — any repeat is rejected (status_limit); paid_repeats — a repeat needs a payout and a new transaction ID; unlimited — every postback is recorded, even without payout (a used transaction ID is still rejected)."
+          },
+          "revenue": {
+            "type": "boolean",
+            "default": true,
+            "description": "Payout of this status counts as revenue. Turn off for informational events such as deposit attempts; past statistics follow the setting."
+          },
+          "sets_click_status": {
+            "type": "boolean",
+            "default": true,
+            "description": "The status becomes the click's status (funnel stage). Turn off for informational events; they are recorded and counted but leave the click's status as it was."
           }
         }
       },

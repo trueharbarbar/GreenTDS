@@ -994,7 +994,9 @@ curl "$BASE/campaigns/5/conversion-statuses" \
             ],
             "builtIn": true,
             "repeat": null,
-            "per_click": "paid_repeats"
+            "per_click": "paid_repeats",
+            "revenue": true,
+            "sets_click_status": true
         },
         {
             "name": "Dep",
@@ -1004,7 +1006,9 @@ curl "$BASE/campaigns/5/conversion-statuses" \
             ],
             "builtIn": false,
             "repeat": null,
-            "per_click": "paid_repeats"
+            "per_click": "paid_repeats",
+            "revenue": true,
+            "sets_click_status": true
         },
         {
             "name": "Dep2",
@@ -1017,7 +1021,9 @@ curl "$BASE/campaigns/5/conversion-statuses" \
                 "number": 2,
                 "and_later": false
             },
-            "per_click": "paid_repeats"
+            "per_click": "paid_repeats",
+            "revenue": true,
+            "sets_click_status": true
         },
         {
             "name": "Dep3Plus",
@@ -1028,7 +1034,9 @@ curl "$BASE/campaigns/5/conversion-statuses" \
                 "number": 3,
                 "and_later": true
             },
-            "per_click": "paid_repeats"
+            "per_click": "paid_repeats",
+            "revenue": true,
+            "sets_click_status": true
         },
         {
             "name": "DepAttempt",
@@ -1037,7 +1045,9 @@ curl "$BASE/campaigns/5/conversion-statuses" \
             ],
             "builtIn": false,
             "repeat": null,
-            "per_click": "unlimited"
+            "per_click": "unlimited",
+            "revenue": false,
+            "sets_click_status": false
         }
     ]
 }
@@ -1090,7 +1100,9 @@ curl -X POST "$BASE/campaigns/5/conversion-statuses" \
             "number": 2,
             "and_later": false
         },
-        "per_click": "paid_repeats"
+        "per_click": "paid_repeats",
+        "revenue": true,
+        "sets_click_status": true
     }
 }
 ```
@@ -1143,7 +1155,9 @@ curl -X PATCH "$BASE/campaigns/5/conversion-statuses/Dep2" \
             "number": 2,
             "and_later": false
         },
-        "per_click": "paid_repeats"
+        "per_click": "paid_repeats",
+        "revenue": true,
+        "sets_click_status": true
     }
 }
 ```

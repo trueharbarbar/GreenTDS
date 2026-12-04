@@ -166,7 +166,7 @@ final class CampaignController
         $id = (int)$params['id'];
         $this->campaigns->require($id);
         $body = $request->json();
-        Input::rejectUnknown($body, ['name', 'aliases', 'repeat', 'per_click']);
+        Input::rejectUnknown($body, ['name', 'aliases', 'repeat', 'per_click', 'revenue', 'sets_click_status']);
         $name = trim((string)Input::string($body, 'name', 64, true));
 
         $catalog = $this->readStatusCatalog($id);
@@ -179,6 +179,11 @@ final class CampaignController
         }
         if (array_key_exists('per_click', $body)) {
             $row['per_click'] = self::readPerClick($body);
+        }
+        foreach (['revenue', 'sets_click_status'] as $flag) {
+            if (array_key_exists($flag, $body)) {
+                $row[$flag] = Input::bool($body, $flag, true);
+            }
         }
         $catalog[] = $row;
         $this->applySettings($id, ['conversions' => ['statuses' => $catalog]]);
@@ -201,9 +206,10 @@ final class CampaignController
         $id = (int)$params['id'];
         $this->campaigns->require($id);
         $body = $request->json();
-        Input::rejectUnknown($body, ['aliases', 'repeat', 'per_click']);
-        if (array_intersect(['aliases', 'repeat', 'per_click'], array_keys($body)) === []) {
-            throw ApiException::validation("Provide 'aliases', 'repeat' and/or 'per_click'.");
+        $fields = ['aliases', 'repeat', 'per_click', 'revenue', 'sets_click_status'];
+        Input::rejectUnknown($body, $fields);
+        if (array_intersect($fields, array_keys($body)) === []) {
+            throw ApiException::validation("Provide at least one of 'aliases', 'repeat', 'per_click', 'revenue', 'sets_click_status'.");
         }
 
         $catalog = $this->readStatusCatalog($id);
@@ -223,6 +229,11 @@ final class CampaignController
         }
         if (array_key_exists('per_click', $body)) {
             $catalog[$index]['per_click'] = self::readPerClick($body);
+        }
+        foreach (['revenue', 'sets_click_status'] as $flag) {
+            if (array_key_exists($flag, $body)) {
+                $catalog[$index][$flag] = Input::bool($body, $flag, true);
+            }
         }
         $name = $catalog[$index]['name'];
         $this->applySettings($id, ['conversions' => ['statuses' => $catalog]]);
@@ -297,6 +308,8 @@ final class CampaignController
                 'name' => $status->name,
                 'send' => array_values(array_unique(array_merge([$status->name], $status->aliases))),
                 'per_click' => $status->perClick,
+                'revenue' => $status->revenue,
+                'sets_click_status' => $status->setsClickStatus,
                 'repeat' => $status->repeat,
                 'exampleUrl' => $url($incoming, !in_array($status->name, ['Reject', 'Trash'], true)),
             ];
@@ -349,6 +362,11 @@ final class CampaignController
                 ['name' => 'pbkey', 'required' => $pbkeyRequired, 'description' => $pbkeyRequired ? 'Postback key from campaign settings (postback.pbkey.keys).' : 'Not required: key protection is off.'],
             ],
             'statuses' => $statuses,
+            'statusSettings' => [
+                'revenue' => 'false: payout is recorded and shown in its own status column, but is not added to revenue (deposit attempts).',
+                'sets_click_status' => 'false: the event is recorded and counted but does not become the click\'s status (informational events).',
+                'counting' => 'Statistics count every status independently: Lead, Purchase and status columns count clicks that ever received the status, so later events never remove earlier ones.',
+            ],
             'perClickModes' => [
                 'once' => 'One conversion of the status per click; any repeat answers 409 status_limit.',
                 'paid_repeats' => 'A repeat needs payout > 0 and a new transaction ID (default).',
@@ -408,6 +426,8 @@ final class CampaignController
             'builtIn' => in_array($name, \ConversionStatus::BUILT_INS, true),
             'repeat' => $status['repeat'] ?? null,
             'per_click' => (string)($status['per_click'] ?? \ConversionStatus::DEFAULT_PER_CLICK),
+            'revenue' => ($status['revenue'] ?? true) !== false,
+            'sets_click_status' => ($status['sets_click_status'] ?? true) !== false,
         ];
     }
 

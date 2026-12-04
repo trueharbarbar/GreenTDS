@@ -69,6 +69,13 @@ This is the same idea as Keitaro conversion types with status training and Binom
 | **Paid repeats** (default) | accepted only with `payout` and a new `tid` | deposits |
 | **Unlimited** | always accepted, even without payout; a reused `tid` is still rejected | deposit attempts |
 
+### Revenue and click status
+
+- **Revenue** — the status amount goes into revenue. Turn it off for deposit attempts: the amount stays visible separately but does not inflate revenue.
+- **Click status** — the status becomes the click's status. Turn it off for attempts so an attempt never overrides a deposit.
+
+Statuses are counted independently: registrations and first deposits stay in statistics whatever arrives later. See the example setup in [Conversions and Postbacks](postbacks.md#every-status-is-counted-on-its-own).
+
 ### Second and third deposit (Repeat of)
 
 The network keeps sending one deposit status, and the tracker numbers deposits itself:

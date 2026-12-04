@@ -145,6 +145,35 @@ class Db
         ];
     }
 
+    /**
+     * SQL for the revenue part of a conversion row: statuses switched to "payout is
+     * not revenue" (deposit attempts) contribute 0. Read from the current campaign
+     * settings, so switching the flag also corrects past statistics.
+     */
+    private function revenue_payout_sql(?int $campaignId): string
+    {
+        $conditions = [];
+        $rows = $campaignId === null
+            ? $this->exec_read_query('SELECT id, settings FROM campaigns', [])
+            : $this->exec_read_query('SELECT id, settings FROM campaigns WHERE id = :id', [$campaignId => SQLITE3_INTEGER]);
+        foreach ($rows as $row) {
+            $settings = json_decode((string)($row['settings'] ?? ''), true);
+            $names = [];
+            foreach ((array)($settings['conversions']['statuses'] ?? []) as $status) {
+                if (is_array($status) && array_key_exists('revenue', $status)
+                    && filter_var($status['revenue'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false) {
+                    $names[] = "'" . str_replace("'", "''", trim((string)($status['name'] ?? ''))) . "'";
+                }
+            }
+            if ($names !== []) {
+                $conditions[] = '(cv.campaign_id = ' . (int)$row['id'] . ' AND cv.status COLLATE NOCASE IN (' . implode(',', $names) . '))';
+            }
+        }
+        return $conditions === []
+            ? 'cv.payout'
+            : 'CASE WHEN ' . implode(' OR ', $conditions) . ' THEN 0 ELSE cv.payout END';
+    }
+
     public static function normalize_status_metric_column(array $column): ?array
     {
         $field = strtolower(trim((string)($column['field'] ?? '')));
@@ -155,7 +184,7 @@ class Db
         if (preg_match('/^status\.[a-z0-9_]+$/', $field) !== 1 || $title === '' || $status === '') {
             return null;
         }
-        if (!in_array($calculation, ['current', 'count', 'unique', 'nth'], true)) {
+        if (!in_array($calculation, ['current', 'count', 'unique', 'nth', 'payout'], true)) {
             return null;
         }
         return [
@@ -843,14 +872,17 @@ class Db
                     'count' => "SUM(CASE WHEN is_conversion = 1 AND metric_status = '{$status}' COLLATE NOCASE THEN 1 ELSE 0 END)",
                     'unique' => "COUNT(DISTINCT CASE WHEN is_conversion = 1 AND metric_status = '{$status}' COLLATE NOCASE THEN clickid END)",
                     'nth' => "COUNT(DISTINCT CASE WHEN is_conversion = 1 AND metric_status = '{$status}' COLLATE NOCASE AND status_occurrence = " . (int)$column['occurrence'] . " THEN clickid END)",
+                    'payout' => "COALESCE(SUM(CASE WHEN is_conversion = 1 AND metric_status = '{$status}' COLLATE NOCASE THEN status_payout ELSE 0 END), 0)",
                     default => '0',
                 };
                 $selectParts[] = $expression . ' AS "' . $alias . '"';
                 continue;
             }
             if (isset($builtInStatuses[$field])) {
+                // Clicks that ever received the status: a first deposit stays counted
+                // after a repeat deposit or a deposit attempt arrives on the same click.
                 $status = $builtInStatuses[$field];
-                $selectParts[] = "SUM(CASE WHEN current_status_event = 1 AND metric_status = '{$status}' COLLATE NOCASE THEN 1 ELSE 0 END) AS {$field}";
+                $selectParts[] = "COUNT(DISTINCT CASE WHEN is_conversion = 1 AND metric_status = '{$status}' COLLATE NOCASE THEN clickid END) AS {$field}";
                 continue;
             }
             switch ($field) {
@@ -1151,6 +1183,7 @@ class Db
             $conversionStepJoin = '';
         }
 
+        $revenuePayout = $this->revenue_payout_sql($campId);
         $baseQuery = "WITH stats_source AS (
             SELECT c.id, c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
                    c.isp, c.client, c.clientver, c.flow, {$clickStep} AS step, {$clickLanding} AS landing,
@@ -1158,7 +1191,7 @@ class Db
                    c.path, c.status, c.params, c.unique_flags, c.clickid, c.step AS attribution_step,
                    c.time AS stat_time,
                    1 AS is_click, 0 AS is_conversion, 0 AS is_initial,
-                   c.cost AS click_cost, 0.0 AS conversion_payout,
+                   c.cost AS click_cost, 0.0 AS conversion_payout, 0.0 AS status_payout,
                    {$clickCurrentStatus} AS metric_status, 0 AS status_occurrence,
                    {$clickCurrentFlag} AS current_status_event
             FROM clicks c{$clickStepJoin}
@@ -1170,7 +1203,7 @@ class Db
                    c.path, c.status, c.params, NULL AS unique_flags, c.clickid, cv.step AS attribution_step,
                    {$conversionStatTime} AS stat_time,
                    0 AS is_click, 1 AS is_conversion, cv.is_initial,
-                   0.0 AS click_cost, cv.payout AS conversion_payout,
+                   0.0 AS click_cost, {$revenuePayout} AS conversion_payout, cv.payout AS status_payout,
                    cv.status AS metric_status, cv.status_occurrence,
                    {$conversionCurrentFlag} AS current_status_event
             FROM conversions cv
@@ -2119,7 +2152,7 @@ class Db
         bool $tidDeduplicationEnabled,
         string $paidRepeatWithoutTid,
         ?array $repeatPlan = null,
-        array $perClickModes = []
+        array $statusRules = []
     ): array {
         try {
             return $this->immediate_transaction(function (SQLite3 $db) use (
@@ -2136,7 +2169,7 @@ class Db
                 $tidDeduplicationEnabled,
                 $paidRepeatWithoutTid,
                 $repeatPlan,
-                $perClickModes
+                $statusRules
             ): array {
                 $clickStmt = $db->prepare('SELECT * FROM clicks WHERE clickid = :clickid LIMIT 1');
                 if ($clickStmt === false) {
@@ -2177,7 +2210,20 @@ class Db
                 }
 
                 $incomingStatus = $status;
-                $modeOf = static fn(string $name): string => (string)($perClickModes[strtolower($name)] ?? 'paid_repeats');
+                // Each status is counted on its own: how many per click, whether its
+                // payout is revenue and whether it becomes the click's status.
+                $ruleOf = static function (string $name) use ($statusRules): array {
+                    $rule = $statusRules[strtolower($name)] ?? [];
+                    if (is_string($rule)) {
+                        $rule = ['per_click' => $rule];
+                    }
+                    return [
+                        'per_click' => (string)($rule['per_click'] ?? 'paid_repeats'),
+                        'revenue' => (bool)($rule['revenue'] ?? true),
+                        'sets_click_status' => (bool)($rule['sets_click_status'] ?? true),
+                    ];
+                };
+                $modeOf = static fn(string $name): string => $ruleOf($name)['per_click'];
                 $countStatuses = static function (array $names) use ($db, $clickid): int {
                     $placeholders = [];
                     foreach (array_values($names) as $index => $_) {
@@ -2230,10 +2276,12 @@ class Db
 
                 $currentStatus = isset($click['status']) ? (string)$click['status'] : '';
                 $sameStatus = $currentStatus !== '' && strcasecmp($currentStatus, $status) === 0;
-                // A repeat of the base status is a paid repeat even when it gets a new
-                // name, so a duplicate postback without payout cannot invent Dep2.
-                // "unlimited" statuses (deposit attempts...) accept every repeat.
-                if (!$unlimited && ($sameStatus || $repeatOccurrence >= 2)) {
+                // A repeat is judged against everything the click ever received, not its
+                // latest status: a deposit attempt in between must not let a second
+                // first deposit through. A repeat of the base status is a paid repeat
+                // even when it gets a new name (Dep2). "unlimited" accepts every repeat.
+                $alreadyHasStatus = $countStatuses([$status]) > 0;
+                if (!$unlimited && ($alreadyHasStatus || $repeatOccurrence >= 2)) {
                     if (!$payoutProvided || $payout <= 0) {
                         return ['accepted' => false, 'code' => 'duplicate_status', 'message' => 'The click already has this status.'];
                     }
@@ -2245,8 +2293,17 @@ class Db
                     }
                 }
 
-                $initial = $currentStatus === '';
-                $changesStatus = !$sameStatus;
+                $rule = $ruleOf($status);
+                $setsClickStatus = $rule['sets_click_status'];
+                $revenuePayout = $rule['revenue'] ? $payout : 0.0;
+                $initialStmt = $db->prepare('SELECT 1 FROM conversions WHERE clickid = :clickid AND is_initial = 1 LIMIT 1');
+                $initialStmt->bindValue(':clickid', $clickid, SQLITE3_TEXT);
+                $initialResult = $initialStmt->execute();
+                $hasInitial = $initialResult !== false && $initialResult->fetchArray(SQLITE3_NUM) !== false;
+                // Informational events (deposit attempts) neither become the click's
+                // status nor count as its first conversion.
+                $initial = $setsClickStatus && !$hasInitial;
+                $changesStatus = $setsClickStatus && !$sameStatus;
                 $occurrenceStmt = $db->prepare('SELECT COUNT(*) + 1 FROM conversions WHERE clickid = :clickid AND status = :status COLLATE NOCASE');
                 $occurrenceStmt->bindValue(':clickid', $clickid, SQLITE3_TEXT);
                 $occurrenceStmt->bindValue(':status', $status, SQLITE3_TEXT);
@@ -2284,15 +2341,16 @@ class Db
                 $conversionId = (int)$db->lastInsertRowID();
 
                 $update = $db->prepare('UPDATE clicks SET status = :status, payout = COALESCE(payout, 0) + :payout WHERE clickid = :clickid');
-                $update->bindValue(':status', $status, SQLITE3_TEXT);
-                $update->bindValue(':payout', $payout, SQLITE3_FLOAT);
+                $newClickStatus = $setsClickStatus ? $status : ($currentStatus === '' ? null : $currentStatus);
+                $update->bindValue(':status', $newClickStatus, $newClickStatus === null ? SQLITE3_NULL : SQLITE3_TEXT);
+                $update->bindValue(':payout', $revenuePayout, SQLITE3_FLOAT);
                 $update->bindValue(':clickid', $clickid, SQLITE3_TEXT);
                 if ($update->execute() === false || $db->changes() !== 1) {
                     throw new RuntimeException('Failed to update click conversion snapshot: ' . $db->lastErrorMsg());
                 }
 
-                $click['status'] = $status;
-                $click['payout'] = (float)($click['payout'] ?? 0) + $payout;
+                $click['status'] = $newClickStatus;
+                $click['payout'] = (float)($click['payout'] ?? 0) + $revenuePayout;
                 self::decode_click_row($click);
                 return [
                     'accepted' => true,
@@ -2920,16 +2978,145 @@ class Db
         if ($validateDomains) {
             RuntimeCampaignCache::validateCandidate($this, $id, $settings);
         }
+        $previousRules = self::status_rules_from_settings($this->get_campaign_settings_raw($id));
         $query = "UPDATE campaigns SET settings = :settings WHERE id = :id";
         $settingsJson = json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($settingsJson === false) {
             return false;
         }
         $saved = $this->exec_write_query($query, [$settingsJson => SQLITE3_TEXT, $id => SQLITE3_INTEGER]);
+        if ($saved) {
+            $rules = self::status_rules_from_settings($settings);
+            if (self::snapshot_rules($rules) !== self::snapshot_rules($previousRules)) {
+                // A status switched "revenue" or "click status": bring existing clicks in
+                // line with the new rules. This only recalculates stored history; no
+                // postback is received and no S2S postback is sent.
+                $this->rebuild_conversion_snapshots($id, $rules);
+            }
+        }
         if ($saved && $refreshRuntime) {
             $this->rebuild_runtime_cache();
         }
         return $saved;
+    }
+
+    private function get_campaign_settings_raw(int $id): array
+    {
+        $row = $this->exec_read_query('SELECT settings FROM campaigns WHERE id = :id', [$id => SQLITE3_INTEGER], true);
+        $settings = json_decode((string)($row['settings'] ?? ''), true);
+        return is_array($settings) ? $settings : [];
+    }
+
+    /** @return array<string,array{revenue:bool,sets_click_status:bool}> keyed by lower-cased status name */
+    public static function status_rules_from_settings(array $settings): array
+    {
+        $rules = [];
+        foreach ((array)($settings['conversions']['statuses'] ?? []) as $status) {
+            if (!is_array($status) || trim((string)($status['name'] ?? '')) === '') {
+                continue;
+            }
+            $flag = static fn(mixed $value): bool => is_bool($value)
+                ? $value
+                : (filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true);
+            $rules[strtolower(trim((string)$status['name']))] = [
+                'revenue' => $flag($status['revenue'] ?? true),
+                'sets_click_status' => $flag($status['sets_click_status'] ?? true),
+            ];
+        }
+        return $rules;
+    }
+
+    /** Only statuses with a non-default flag matter for stored snapshots. */
+    private static function snapshot_rules(array $rules): array
+    {
+        $relevant = array_filter($rules, static fn(array $rule): bool => !$rule['revenue'] || !$rule['sets_click_status']);
+        ksort($relevant);
+        return $relevant;
+    }
+
+    /**
+     * Recalculates what is derived from the conversion history of a campaign: each
+     * click's status (latest status that sets the click status), its payout (sum of
+     * revenue statuses) and the per-row "first conversion" and "changes status"
+     * marks. Conversion rows themselves, their payouts and times are untouched, and
+     * nothing is sent anywhere.
+     *
+     * @param array<string,array{revenue:bool,sets_click_status:bool}> $rules
+     * @return array{clicks:int,conversions:int}
+     */
+    public function rebuild_conversion_snapshots(int $campaignId, array $rules): array
+    {
+        return $this->immediate_transaction(function (SQLite3 $db) use ($campaignId, $rules): array {
+            $stmt = $db->prepare(
+                'SELECT id, clickid, status, payout, is_initial, changes_status FROM conversions '
+                . 'WHERE campaign_id = :campaign ORDER BY clickid, time, id'
+            );
+            $stmt->bindValue(':campaign', $campaignId, SQLITE3_INTEGER);
+            $result = $stmt->execute();
+            if ($result === false) {
+                throw new RuntimeException('Failed to read conversion history: ' . $db->lastErrorMsg());
+            }
+            $byClick = [];
+            while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+                $byClick[(string)$row['clickid']][] = $row;
+            }
+
+            $clearInitial = $db->prepare('UPDATE conversions SET is_initial = 0 WHERE id = :id');
+            $setRow = $db->prepare('UPDATE conversions SET is_initial = :initial, changes_status = :changes WHERE id = :id');
+            $setClick = $db->prepare(
+                'UPDATE clicks SET status = :status, payout = :payout WHERE clickid = :clickid AND campaign_id = :campaign'
+            );
+            $changedRows = 0;
+            $changedClicks = 0;
+            foreach ($byClick as $clickid => $rows) {
+                $planned = [];
+                $lastStatus = null;
+                $initialTaken = false;
+                $payout = 0.0;
+                foreach ($rows as $row) {
+                    $rule = $rules[strtolower((string)$row['status'])] ?? ['revenue' => true, 'sets_click_status' => true];
+                    $sets = $rule['sets_click_status'];
+                    $initial = $sets && !$initialTaken;
+                    $initialTaken = $initialTaken || $initial;
+                    $changes = $sets && ($lastStatus === null || strcasecmp($lastStatus, (string)$row['status']) !== 0);
+                    if ($sets) {
+                        $lastStatus = (string)$row['status'];
+                    }
+                    if ($rule['revenue']) {
+                        $payout += (float)$row['payout'];
+                    }
+                    if ((int)$row['is_initial'] !== (int)$initial || (int)$row['changes_status'] !== (int)$changes) {
+                        $planned[] = [(int)$row['id'], $initial, $changes];
+                    }
+                }
+                // Clear old "first conversion" marks before setting new ones: one per click is enforced by an index.
+                foreach ($planned as [$rowId]) {
+                    $clearInitial->reset();
+                    $clearInitial->bindValue(':id', $rowId, SQLITE3_INTEGER);
+                    $clearInitial->execute();
+                }
+                foreach ($planned as [$rowId, $initial, $changes]) {
+                    $setRow->reset();
+                    $setRow->bindValue(':initial', $initial ? 1 : 0, SQLITE3_INTEGER);
+                    $setRow->bindValue(':changes', $changes ? 1 : 0, SQLITE3_INTEGER);
+                    $setRow->bindValue(':id', $rowId, SQLITE3_INTEGER);
+                    if ($setRow->execute() === false) {
+                        throw new RuntimeException('Failed to update conversion marks: ' . $db->lastErrorMsg());
+                    }
+                    $changedRows++;
+                }
+                $setClick->reset();
+                $setClick->bindValue(':status', $lastStatus, $lastStatus === null ? SQLITE3_NULL : SQLITE3_TEXT);
+                $setClick->bindValue(':payout', $payout, SQLITE3_FLOAT);
+                $setClick->bindValue(':clickid', $clickid, SQLITE3_TEXT);
+                $setClick->bindValue(':campaign', $campaignId, SQLITE3_INTEGER);
+                $setClick->execute();
+                $changedClicks += $db->changes() > 0 ? 1 : 0;
+            }
+            add_log('info', "Conversion snapshots recalculated for campaign {$campaignId}: "
+                . count($byClick) . " clicks, {$changedRows} conversion marks updated. No postbacks were sent.");
+            return ['clicks' => count($byClick), 'conversions' => $changedRows];
+        });
     }
 
 
@@ -3007,13 +3194,14 @@ class Db
         $conversionCurrentFlag = $conversionTime
             ? "CASE WHEN cv.changes_status = 1 AND cv.id = (SELECT cv2.id FROM conversions cv2 WHERE cv2.clickid = cv.clickid AND cv2.changes_status = 1 ORDER BY cv2.time DESC, cv2.id DESC LIMIT 1) THEN 1 ELSE 0 END"
             : '0';
+        $revenuePayout = $this->revenue_payout_sql(null);
         $selectParts = $this->get_stats_source_select_parts($selectFields, []);
         $selectClause = $selectParts === [] ? 'COALESCE(SUM(is_click), 0) AS clicks' : implode(',', $selectParts);
         $query = "WITH stats_source AS (
             SELECT c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
                    c.isp, c.client, c.clientver, c.flow, c.step, c.path, c.status, c.params,
                    c.unique_flags, c.clickid, c.time AS stat_time, 1 AS is_click, 0 AS is_conversion,
-                   0 AS is_initial, c.cost AS click_cost, 0.0 AS conversion_payout,
+                   0 AS is_initial, c.cost AS click_cost, 0.0 AS conversion_payout, 0.0 AS status_payout,
                    {$clickCurrentStatus} AS metric_status, 0 AS status_occurrence,
                    {$clickCurrentFlag} AS current_status_event
             FROM clicks c
@@ -3021,7 +3209,7 @@ class Db
             SELECT c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
                    c.isp, c.client, c.clientver, c.flow, c.step, c.path, c.status, c.params,
                    NULL AS unique_flags, c.clickid, {$conversionStatTime} AS stat_time, 0 AS is_click, 1 AS is_conversion,
-                   cv.is_initial, 0.0 AS click_cost, cv.payout AS conversion_payout,
+                   cv.is_initial, 0.0 AS click_cost, {$revenuePayout} AS conversion_payout, cv.payout AS status_payout,
                    cv.status AS metric_status, cv.status_occurrence,
                    {$conversionCurrentFlag} AS current_status_event
             FROM conversions cv INNER JOIN clicks c ON c.clickid = cv.clickid

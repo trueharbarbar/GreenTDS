@@ -19,6 +19,28 @@ Matching is case-insensitive. A name or alias can belong to only one status. Lea
 - **Paid repeats** — the default and the previous behaviour. A repeat is accepted only with a payout and a new transaction ID (see "Deduplication and Paid Repeats").
 - **Unlimited** — every postback creates a conversion, even without a payout. Use it for deposit attempts. Reusing a transaction ID is still rejected as `duplicate_tid`.
 
+### Revenue and click status (Counts as)
+
+Each status has two checkboxes:
+
+- **Revenue** — the status payout is added to revenue. Turn it off for deposit attempts and other informational events: the amount is kept in the history and shown in the status "Payout sum" column, but not in Revenue, Profit, ROI or EPC. The setting also applies to past statistics.
+- **Click status** — the status becomes the click's status (funnel stage). Turn it off for informational events: they are recorded and counted, but the click keeps its status and they never become the click's first conversion.
+
+When either checkbox changes, the tracker recalculates the status and payout of the campaign's clicks from the recorded history. History rows are not changed and outgoing S2S postbacks are **not** sent again.
+
+### Every status is counted on its own
+
+Statuses never push each other out. Hold (Lead), Purchase, Reject and Trash in statistics and on the dashboard count clicks that had the status at least once in the period, so a first deposit stays counted after a repeat deposit or an attempt. A repeat of a status is judged by the click's whole history, not by its latest status.
+
+Recommended setup for a deposit funnel:
+
+| Status | Per click | Revenue | Click status |
+|---|---|---|---|
+| Lead (registration) | Once | ✓ | ✓ |
+| Purchase (first deposit) | Once | ✓ | ✓ |
+| Repeat deposit | Unlimited or Paid repeats | ✓ | ✓ |
+| Deposit attempt | Unlimited | — | — |
+
 ### Repeat statuses: second and third deposit
 
 A custom status can have **Repeat of**: a base status, a number and an **and later** flag. The Nth accepted conversion of the base status on the same click is then recorded with this status. Example catalog:

@@ -203,7 +203,7 @@ class ManagementApiHttpTest extends TestCase
 
         $dep = $this->call('POST', $base, ['name' => 'Dep', 'aliases' => ['dep', 'deposit']], self::$adminToken);
         $this->assertSame(201, $dep['status'], $dep['body']);
-        $this->assertSame(['name' => 'Dep', 'aliases' => ['dep', 'deposit'], 'builtIn' => false, 'repeat' => null, 'per_click' => 'paid_repeats'], $dep['json']['data']);
+        $this->assertSame(['name' => 'Dep', 'aliases' => ['dep', 'deposit'], 'builtIn' => false, 'repeat' => null, 'per_click' => 'paid_repeats', 'revenue' => true, 'sets_click_status' => true], $dep['json']['data']);
         $this->assertStringEndsWith("{$base}/Dep", $dep['headers']['location']);
 
         $dep2 = $this->call('POST', $base, ['name' => 'Dep2', 'repeat' => ['of' => 'dep', 'number' => 2]], self::$adminToken);
@@ -211,9 +211,12 @@ class ManagementApiHttpTest extends TestCase
         $this->assertSame(['of' => 'Dep', 'number' => 2, 'and_later' => false], $dep2['json']['data']['repeat']);
         $dep3 = $this->call('POST', $base, ['name' => 'Dep3Plus', 'aliases' => 'dep3', 'repeat' => ['of' => 'Dep', 'number' => 3, 'and_later' => true]], self::$adminToken);
         $this->assertSame(201, $dep3['status'], $dep3['body']);
-        $attempt = $this->call('POST', $base, ['name' => 'DepAttempt', 'aliases' => ['dep_attempt'], 'per_click' => 'unlimited'], self::$adminToken);
+        $attempt = $this->call('POST', $base, ['name' => 'DepAttempt', 'aliases' => ['dep_attempt'], 'per_click' => 'unlimited', 'revenue' => false, 'sets_click_status' => false], self::$adminToken);
         $this->assertSame(201, $attempt['status'], $attempt['body']);
         $this->assertSame('unlimited', $attempt['json']['data']['per_click']);
+        $this->assertFalse($attempt['json']['data']['revenue']);
+        $this->assertFalse($attempt['json']['data']['sets_click_status']);
+        $this->assertSame(422, $this->call('PATCH', "{$base}/DepAttempt", ['revenue' => 'maybe'], self::$adminToken)['status']);
 
         foreach ([
             [['name' => 'Dep'], 409],

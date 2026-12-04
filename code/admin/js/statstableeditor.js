@@ -465,7 +465,7 @@ function toggleCustomColumnsModal(show) {
 }
 
 function normalizeStatusColumn(column) {
-    const allowedCalculations = ['current', 'count', 'unique', 'nth'];
+    const allowedCalculations = ['current', 'count', 'unique', 'nth', 'payout'];
     const calculation = allowedCalculations.includes(column?.calculation) ? column.calculation : 'current';
     const occurrence = Math.max(1, Number.parseInt(column?.occurrence ?? 1, 10) || 1);
     return {
@@ -520,6 +520,7 @@ function getStatusCalculationLabel(calculation) {
         count: 'Count',
         unique: 'Unique clickids',
         nth: 'Nth occurrence',
+        payout: 'Payout sum',
     }[calculation] || 'Current';
 }
 

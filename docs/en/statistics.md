@@ -78,8 +78,9 @@ Use **+ Status** in the table editor to choose a campaign status and one calcula
 - **Count** — every accepted history row with that status; a clickid may count more than once.
 - **Unique clickids** — distinct clickids that have the status at least once.
 - **Nth occurrence** — clickids whose selected occurrence of the status falls in the attribution period.
+- **Payout sum** — the payout of every accepted row with that status, even when the status has Revenue turned off (for example, the amount of deposit attempts).
 
-Each calculation has its own tooltip in the editor. Lead, Purchase, Reject, and Trash are ordinary **Current** presets. A formula can use a configured status-column token as well as the built-in metric tokens.
+Each calculation has its own tooltip in the editor. The built-in Hold (Lead), Purchase, Reject and Trash columns count unique clickids that had the status at least once (like **Unique clickids**), so statuses never push each other out. A formula can use a configured status-column token as well as the built-in metric tokens.
 
 Filtering by **Status** always uses the latest status snapshot. Its value is free text, so a removed historical status can still be entered manually.
 

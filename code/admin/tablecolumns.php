@@ -94,9 +94,10 @@ class Tabulator
             'count' => 'Counts every accepted conversion row with this status. One clickid can be counted more than once.',
             'unique' => 'Counts distinct clickids that have at least one accepted row with this status.',
             'nth' => 'Counts clickids whose selected occurrence of this status falls inside the attribution period.',
+            'payout' => 'Sums the payout of every accepted conversion with this status, whether or not the status counts as revenue.',
             default => 'Counts clickids whose latest accepted status equals this status.',
         };
-        return [
+        $definition = [
             'title' => $column['title'] ?? $column['field'],
             'field' => $column['field'],
             'headerTooltip' => $tooltip,
@@ -106,6 +107,10 @@ class Tabulator
                 ? self::exact_total_bottom_calc((string)$column['field'])
                 : 'sum',
         ];
+        if ($calculation === 'payout') {
+            $definition += self::custom_metric_formatter(['format' => 'currency', 'decimals' => 2]);
+        }
+        return $definition;
     }
 
     private static function build_event_metric_column(array $column, bool $useExactTotals): array

@@ -17,6 +17,9 @@ function reindexConversionStatuses() {
         const repeatOf = row.querySelector('.conversion-status-repeat-of');
         const repeatNumber = row.querySelector('.conversion-status-repeat-number');
         const repeatLater = row.querySelector('.conversion-status-repeat-later input');
+        row.querySelectorAll('[data-flag-value]').forEach((input) => {
+            input.name = `conversions.statuses[${index}][${input.dataset.flagValue}]`;
+        });
         const perClick = row.querySelector('.conversion-status-per-click');
         if (perClick) perClick.name = `conversions.statuses[${index}][per_click]`;
         if (repeatOf) repeatOf.name = `conversions.statuses[${index}][repeat][of]`;
@@ -84,6 +87,12 @@ function addConversionStatusRow() {
             <option value="paid_repeats" selected>Paid repeats</option>
             <option value="unlimited">Unlimited</option>
         </select>
+        <div class="conversion-status-flags">
+            <label title="Payout of this status counts as revenue. Turn off for deposit attempts and other informational events."><input type="checkbox" class="form-check-input conversion-status-revenue" data-flag="revenue" checked> Revenue</label>
+            <label title="The status becomes the click's status. Turn off for informational events: they are recorded and counted but leave the click's status as it was."><input type="checkbox" class="form-check-input conversion-status-sets" data-flag="sets_click_status" checked> Click status</label>
+            <input type="hidden" class="conversion-status-flag-value" data-flag-value="revenue" name="conversions.statuses[${index}][revenue]" value="true">
+            <input type="hidden" class="conversion-status-flag-value" data-flag-value="sets_click_status" name="conversions.statuses[${index}][sets_click_status]" value="true">
+        </div>
         <div class="conversion-status-repeat" data-status-repeat>
             <select class="form-select conversion-status-repeat-of" name="conversions.statuses[${index}][repeat][of]" aria-label="Repeat of base status"><option value="">—</option></select>
             <input type="number" class="form-control conversion-status-repeat-number" name="conversions.statuses[${index}][repeat][number]" min="2" max="1000" step="1" value="2" aria-label="Which conversion of the base status" title="Which conversion of the base status (2 = second)" disabled>
@@ -131,6 +140,10 @@ document.getElementById('conversion-status-rows')?.addEventListener('input', (ev
     }
 });
 document.getElementById('conversion-status-rows')?.addEventListener('change', (event) => {
+    if (event.target.matches('[data-flag]')) {
+        const hidden = event.target.closest('.conversion-status-flags')?.querySelector(`[data-flag-value="${event.target.dataset.flag}"]`);
+        if (hidden) hidden.value = event.target.checked ? 'true' : 'false';
+    }
     if (event.target.matches('.conversion-status-repeat-of')) refreshConversionRepeatControls();
 });
 

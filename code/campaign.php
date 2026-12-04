@@ -891,7 +891,9 @@ class ConversionStatus implements JsonSerializable
         public string $name,
         public array $aliases = [],
         public ?array $repeat = null,
-        public string $perClick = self::DEFAULT_PER_CLICK
+        public string $perClick = self::DEFAULT_PER_CLICK,
+        public bool $revenue = true,
+        public bool $setsClickStatus = true
     ) {
         if (!in_array($this->perClick, self::PER_CLICK_MODES, true)) {
             $this->perClick = self::DEFAULT_PER_CLICK;
@@ -939,6 +941,19 @@ class ConversionStatus implements JsonSerializable
         return ['of' => $of, 'number' => $number, 'and_later' => $andLater];
     }
 
+    /** Settings flags default to true; only an explicit false/"false"/0/"0"/"off" turns one off. */
+    public static function parseFlag(mixed $raw): bool
+    {
+        if (is_bool($raw)) {
+            return $raw;
+        }
+        if ($raw === null || $raw === '') {
+            return true;
+        }
+        $value = filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        return $value ?? true;
+    }
+
     public static function parsePerClick(mixed $raw): string
     {
         if ($raw === null || $raw === '') {
@@ -959,6 +974,12 @@ class ConversionStatus implements JsonSerializable
         }
         if ($this->perClick !== self::DEFAULT_PER_CLICK) {
             $data['per_click'] = $this->perClick;
+        }
+        if (!$this->revenue) {
+            $data['revenue'] = false;
+        }
+        if (!$this->setsClickStatus) {
+            $data['sets_click_status'] = false;
         }
         return $data;
     }
@@ -1006,7 +1027,14 @@ class ConversionSettings implements JsonSerializable
                 } catch (InvalidArgumentException) {
                     $perClick = ConversionStatus::DEFAULT_PER_CLICK;
                 }
-                $settings->statuses[] = new ConversionStatus($name, $aliases, $repeat, $perClick);
+                $settings->statuses[] = new ConversionStatus(
+                    $name,
+                    $aliases,
+                    $repeat,
+                    $perClick,
+                    ConversionStatus::parseFlag($rawStatus['revenue'] ?? true),
+                    ConversionStatus::parseFlag($rawStatus['sets_click_status'] ?? true)
+                );
             }
         }
 
@@ -1097,6 +1125,11 @@ class ConversionSettings implements JsonSerializable
             $perClick = ConversionStatus::parsePerClick($rawStatus['per_click'] ?? null);
             if ($perClick !== ConversionStatus::DEFAULT_PER_CLICK) {
                 $row['per_click'] = $perClick;
+            }
+            foreach (['revenue', 'sets_click_status'] as $flag) {
+                if (array_key_exists($flag, $rawStatus) && !ConversionStatus::parseFlag($rawStatus[$flag])) {
+                    $row[$flag] = false;
+                }
             }
             $normalized[] = $row;
         }
@@ -1206,14 +1239,32 @@ class ConversionSettings implements JsonSerializable
         ];
     }
 
-    /** @return array<string,string> lower-cased status name => conversions-per-click mode */
-    public function perClickModes(): array
+    /**
+     * How each status is recorded: conversions per click, whether its payout counts
+     * as revenue and whether it becomes the click's status.
+     *
+     * @return array<string,array{per_click:string,revenue:bool,sets_click_status:bool}> keyed by lower-cased name
+     */
+    public function statusRules(): array
     {
-        $modes = [];
+        $rules = [];
         foreach ($this->statuses as $status) {
-            $modes[strtolower($status->name)] = $status->perClick;
+            $rules[strtolower($status->name)] = [
+                'per_click' => $status->perClick,
+                'revenue' => $status->revenue,
+                'sets_click_status' => $status->setsClickStatus,
+            ];
         }
-        return $modes;
+        return $rules;
+    }
+
+    /** @return string[] names of statuses whose payout is not revenue */
+    public function nonRevenueStatuses(): array
+    {
+        return array_values(array_map(
+            static fn(ConversionStatus $status): string => $status->name,
+            array_filter($this->statuses, static fn(ConversionStatus $status): bool => !$status->revenue)
+        ));
     }
 
     /**

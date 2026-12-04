@@ -86,7 +86,7 @@ final class ConversionService
             $campaign->conversions->tidDeduplicationEnabled,
             $campaign->conversions->paidRepeatWithoutTid,
             $campaign->conversions->repeatPlan($status),
-            $campaign->conversions->perClickModes()
+            $campaign->conversions->statusRules()
         );
 
         if (!($result['accepted'] ?? false)) {

@@ -1484,7 +1484,7 @@
 .conversion-status-list-heading,
 .conversion-status-row {
     display: grid;
-    grid-template-columns: minmax(150px, 0.8fr) minmax(180px, 1.1fr) 156px minmax(290px, 1.1fr) 42px;
+    grid-template-columns: minmax(140px, 0.7fr) minmax(160px, 1fr) 156px 130px minmax(280px, 1.1fr) 42px;
     align-items: center;
     gap: 14px;
 }
@@ -1593,6 +1593,21 @@
 .camp-content .conversion-status-row .conversion-status-per-click {
     background-color: #172238;
     color: #e2e8f0;
+}
+
+.conversion-status-flags {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #8ea0bf;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.conversion-status-flags label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .conversion-status-repeat {
@@ -1892,9 +1907,15 @@
         grid-column: 1 / -1;
         grid-row: 3;
     }
-    .conversion-status-repeat {
+    .conversion-status-flags {
         grid-column: 1 / -1;
         grid-row: 4;
+        flex-direction: row;
+        gap: 16px;
+    }
+    .conversion-status-repeat {
+        grid-column: 1 / -1;
+        grid-row: 5;
     }
     .conversion-compact-control {
         width: 100%;
